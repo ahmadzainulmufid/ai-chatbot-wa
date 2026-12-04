@@ -1,5 +1,6 @@
 const path = require('path');
 const { Client, LocalAuth, Poll, MessageMedia } = require('whatsapp-web.js');
+const versiWhatsApp = require('whatsapp-web.js/package.json').version;
 const cfg = require('./src/config');
 const login = require('./src/login');
 const { handle } = require('./src/handler');
@@ -20,7 +21,8 @@ login.pasang(client, { nomorMentah: cfg.PAIRING_NUMBER, port: cfg.PANEL_PORT, to
 
 client.on('ready', () => {
   console.log(`\n✅ ${cfg.BOT_NAME} siap! AI: ${aiAktif() ? cfg.AI_PROVIDER : 'MATI (mode cadangan kata kunci)'}` +
-    ` | Menu: ${cfg.MENU_INTERAKTIF ? 'banner + ' : ''}${cfg.MENU_POLLING ? 'polling' : 'angka'}`);
+    ` | Menu: ${cfg.MENU_INTERAKTIF ? 'banner + ' : ''}${cfg.MENU_POLLING ? 'polling' : 'angka'}` +
+    ` | whatsapp-web.js: ${versiWhatsApp}`);
 });
 
 client.on('auth_failure', (m) => console.error('❌ Login gagal:', m));
