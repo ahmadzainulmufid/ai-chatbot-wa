@@ -30,6 +30,7 @@ function reset(s) {
   s.skriningAlergi = false;
   s.asesmen = {};
   s.lanjutan = null;
+  s.pengaduan = null;
 }
 
 setInterval(() => {

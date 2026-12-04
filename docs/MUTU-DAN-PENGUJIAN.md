@@ -29,9 +29,14 @@ Jalankan `npm.cmd test`. Tidak perlu login WhatsApp atau API key nyata. Tes meli
 - Informasi sudah diketahui, gejala disangkal, belum diukur, pertanyaan tidak relevan, reset, dan skrining alergi.
 - Penggantian respons AI yang berisi diagnosis pasti, dosis, obat resep, atau pantangan yang ditolak aturan.
 - Timeout AI, fallback model, HTTP 503, kuota, dan respons lambat tanpa pesan timer terlambat.
+- Empat layanan pada menu teks dan polling, peralihan cuaca ke konsultasi/pencarian fasilitas, serta pemisahan gejala akibat polusi dari permintaan data udara.
+- Pengaduan utuh melalui transport WhatsApp (isi → lokasi teks/GPS → harapan → draf), jeda/lanjut, batal, reset, dan prioritas darurat. Draf tidak masuk ke asesmen atau ringkasan konsultasi.
+- Validasi respons cuaca, unit, zona waktu, cache, data kosong, serta cuaca/kualitas udara yang tetap ditampilkan saat salah satu sumber gagal.
 - Duplikasi ID pesan, antrean sampai seluruh balasan selesai dikirim, pengguna berbeda berjalan bersamaan, kegagalan kirim, pemulihan antrean, indikator mengetik yang gagal pada @lid, lokasi, media, grup, dan status.
 
 Tes transport menggunakan objek WhatsApp tiruan yang menjalankan penerima yang sama dengan index.js; tes percakapan utuh juga memakai handler dan sesi asli. Ini tidak membuktikan koneksi akun WhatsApp, koneksi putus/sambung nyata, atau kebijakan platform telah terverifikasi.
+
+Pengaduan hanya berupa draf dalam memori sesi, tanpa integrasi penerima, nomor tiket, atau penyimpanan permanen. Cuaca dan kualitas udara merupakan data model dari Open-Meteo; pengujian otomatis menggunakan data tiruan dan bukan validasi akurasi prakiraan.
 
 ## Batas pengiriman
 

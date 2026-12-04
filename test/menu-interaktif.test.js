@@ -37,7 +37,7 @@ test('sapaan pertama: banner bergambar lalu menu polling', async () => {
   assert.match(k.kiriman[0].o.caption, /Rara[\s\S]*Ketuk salah satu/);
   assert.doesNotMatch(k.kiriman[0].o.caption, /\*1\.\*/, 'daftar angka tidak diulang di caption');
   assert.ok(k.kiriman[1].isi instanceof PollPalsu);
-  assert.equal(k.kiriman[1].isi.pollOptions.length, 6);
+  assert.equal(k.kiriman[1].isi.pollOptions.length, 4);
 });
 
 test('memilih opsi polling diproses seperti mengetik angka', async () => {
@@ -47,8 +47,8 @@ test('memilih opsi polling diproses seperti mengetik angka', async () => {
   const poll = k.kiriman.find(x => x.isi instanceof PollPalsu);
   assert.ok(poll);
   const pollId = 'pesan-' + (k.kiriman.indexOf(poll) + 1);
-  // Opsi ke-3 (localId 2) = Cari klinik/apotek → minta lokasi + polling jenis faskes
-  await terima.pilihan({ parentMessage: { id: { _serialized: pollId } }, selectedOptions: [{ localId: 2 }], interractedAtTs: 1 });
+  // Opsi ke-2 (localId 1) = Lokasi fasilitas → minta lokasi + polling jenis faskes
+  await terima.pilihan({ parentMessage: { id: { _serialized: pollId } }, selectedOptions: [{ localId: 1 }], interractedAtTs: 1 });
   const teks = k.kiriman.filter(x => typeof x.isi === 'string').map(x => x.isi).join('\n');
   assert.match(teks, /kirim lokasi/i);
   const pollFaskes = k.kiriman.filter(x => x.isi instanceof PollPalsu).at(-1);

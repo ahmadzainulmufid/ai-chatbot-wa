@@ -7,6 +7,8 @@ const K = require('./konsultasi');
 const asesmen = require('./asesmen');
 const mutu = require('./mutu');
 const udara = require('./udara');
+const cuaca = require('./cuaca');
+const pengaduan = require('./pengaduan');
 const fs = require('fs');
 const path = require('path');
 const antrean = new Map();
@@ -17,29 +19,31 @@ function tentangSelaras() {
     const isi = fs.readFileSync(path.join(__dirname, '..', 'konten', 'selaras.txt'), 'utf8').trim();
     if (isi) return isi;
   } catch { /* pakai teks bawaan */ }
-  return '🌿 *Tentang #SELARAS*\n\nRara adalah Virtual Assistant #SELARAS yang membantu info kualitas udara, kesehatan pernapasan, dan tips hidup sehat.';
+  return '🌿 *Tentang Rara — #SELARAS*\n\nRara membantu konsultasi awal kesehatan, lokasi fasilitas kesehatan, cuaca dan kualitas udara, serta draf pengaduan masyarakat.';
 }
 
-const KATA_LOKASI = /\b(tolong|saya|mau|cek|cari|carikan|info|bagaimana|gimana|kualitas|udara|polusi|aqi|ispu|indeks|hari ini|sekarang|terdekat|di|dekat|daerah|sekitar|wilayah|kota)\b/gi;
+const KATA_LOKASI = /\b(tolong|saya|mau|cek|cari|carikan|info|informasi|bagaimana|gimana|cuaca|dan|kualitas|udara|polusi|aqi|ispu|indeks|suhu|hujan|hari ini|saat ini|terkini|sekarang|terdekat|di|dekat|daerah|sekitar|wilayah|kota)\b/gi;
 
 async function jalankanCekUdara(s, lat, lon, namaLokasi, dariGps = false) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return ['Koordinat tidak valid. Kirim ulang lokasi melalui WhatsApp.'];
   }
   s.lokasi = { lat, lon, namaLokasi, dariGps };
-  try {
-    const data = await udara.cekUdara(lat, lon);
-    return [udara.formatUdara(data, namaLokasi)];
-  } catch (err) {
-    console.error('[Udara] Gagal:', err.name === 'TimeoutError' ? 'timeout ke Open-Meteo' : err.message);
-    return ['Maaf, data kualitas udara sedang tidak dapat diambil. 🙏 Coba lagi beberapa saat lagi, atau cek aplikasi/kanal resmi pemantau kualitas udara di daerah Anda.'];
-  }
+  const hasil = await Promise.allSettled([cuaca.cekCuaca(lat, lon), udara.cekUdara(lat, lon)]);
+  return hasil.map((h, i) => {
+    if (h.status === 'fulfilled') return i === 0 ? cuaca.formatCuaca(h.value, namaLokasi) : udara.formatUdara(h.value, namaLokasi);
+    console.error(`[${i === 0 ? 'Cuaca' : 'Udara'}] Data tidak dapat diambil.`);
+    return i === 0
+      ? 'Data cuaca sedang tidak tersedia. Coba lagi nanti atau cek kanal resmi BMKG.'
+      : 'Data kualitas udara sedang tidak tersedia. Coba lagi nanti atau cek kanal resmi pemantau kualitas udara setempat.';
+  });
 }
 
 async function cekUdaraDariTeks(s, teks) {
   s.mode = 'udara';
   s.pertanyaan = null;
-  const alamat = teks.replace(KATA_LOKASI, ' ').replace(/[?!.,]/g, ' ').replace(/\s+/g, ' ').trim();
+  s.lanjutan = null;
+  const alamat = teks.replace(KATA_LOKASI, ' ').replace(/[?!.,&]/g, ' ').replace(/\s+/g, ' ').trim();
   if (alamat.length >= 3) {
     try {
       const titik = await faskes.geocode(alamat);
@@ -101,6 +105,7 @@ async function proses(id, input, kirimSementara) {
 
   if (input.lokasi) {
     s.baru = false;
+    if (s.mode === 'pengaduan') return pengaduan.lanjut(s, input);
     if (s.mode === 'udara') return jalankanCekUdara(s, input.lokasi.lat, input.lokasi.lon, input.lokasi.nama, true);
     s.mode = 'faskes';
     return jalankanCariFaskes(s, input.lokasi.lat, input.lokasi.lon, input.lokasi.nama, true);
@@ -120,7 +125,8 @@ async function proses(id, input, kirimSementara) {
   const afirmasiBahaya = s.lanjutan === 'alergi' &&
     (/^(iya|ya|ada|betul|benar)(?:\s+(?:ada|rara|kak))?[.!]*$/i.test(teks) || /\bsesak\b|sulit menelan/i.test(asesmen.keluhanAktif(teks)));
   if (K.darurat(teks) || afirmasiBahaya) { s.baru = false; s.jenisFaskes = 'rs'; s.mode = 'darurat'; return [P.DARURAT]; }
-  if (/^(2|ringkasan|ringkasan kesehatan|selesai)$/i.test(teks)) return [K.ringkasan(s)];
+  if (/^(ringkasan pengaduan|draf pengaduan)$/i.test(teks)) return [pengaduan.ringkasan(s)];
+  if (/^(ringkasan|ringkasan kesehatan|selesai)$/i.test(teks)) return [K.ringkasan(s)];
   if (/^(privasi|bantuan)$/i.test(teks)) return [P.TENTANG];
 
   if ((P.RE_SAPA.test(teks) && teks.length <= 30) || teks === '0') {
@@ -136,7 +142,7 @@ async function proses(id, input, kirimSementara) {
     s.mode = null;
     s.pertanyaan = null;
     s.lanjutan = null;
-    return [`Sama-sama, Kak! 🌿 Semoga lekas pulih. Kalau membutuhkan bantuan lagi, Rara siap menemani.\n\n${P.MENU}`];
+    return [`Sama-sama, Kak! 🌿 Semoga sehat selalu. Kalau membutuhkan bantuan lagi, Rara siap menemani.\n\n${P.MENU}`];
   }
   if (s.baru) {
     s.baru = false;
@@ -150,27 +156,42 @@ async function proses(id, input, kirimSementara) {
     s.lanjutan = null;
     return [P.KONSULTASI];
   }
-  if (/^(3|cari klinik|cari apotek|cari faskes|cari klinik \/ apotek)$/i.test(teks)) {
+  if (/^(2|cari faskes|lokasi fasilitas kesehatan|fasilitas kesehatan|cari klinik \/ apotek)$/i.test(teks)) {
     s.mode = 'faskes';
     s.pertanyaan = null;
+    s.lanjutan = null;
     if (s.jenisFaskes !== 'rs') s.jenisFaskes = 'semua';
     return [P.MINTA_LOKASI(s.jenisFaskes === 'rs' ? 'rumah sakit' : 'semua')];
   }
-  if (/^(4|darurat|nomor darurat)$/i.test(teks)) { s.jenisFaskes = 'rs'; return [P.DARURAT]; }
-  if (/^(5|udara|udara saat ini|cek udara)$/i.test(teks)) return cekUdaraDariTeks(s, '');
-  if (/^(6|about|about me|tentang|tentang rara|tentang selaras|selaras|#selaras)$/i.test(teks)) { s.mode = null; s.pertanyaan = null; return [tentangSelaras()]; }
-  if (/^(7|tips|tips hidup sehat|tips sehat)$/i.test(teks)) { s.pertanyaan = null; return [P.TIPS]; }
-
-  // Pertanyaan kualitas udara langsung, mis. "kualitas udara di Depok"
-  if (P.RE_UDARA.test(teks) && teks.length <= 80) return cekUdaraDariTeks(s, teks);
-  // Sedang di menu udara → teks pendek dianggap nama daerah
-  if (s.mode === 'udara' && teks.length <= 60 && !BASIS.some((b) => b.kunci.test(teks))) return cekUdaraDariTeks(s, teks);
-  if (s.mode === 'udara') s.mode = 'konsultasi';
+  if (/^(darurat|nomor darurat)$/i.test(teks)) { s.mode = 'darurat'; s.lanjutan = null; s.jenisFaskes = 'rs'; return [P.DARURAT]; }
+  if (/^(3|udara|udara saat ini|cek udara|cuaca|cuaca (?:&|dan) kualitas udara)$/i.test(teks)) return cekUdaraDariTeks(s, '');
+  if (/^(4|pengaduan masyarakat|pengaduan baru)$/i.test(teks)) return pengaduan.mulai(s);
+  if (/^lanjut pengaduan$/i.test(teks)) {
+    if (!s.pengaduan || s.pengaduan.tahap === 'selesai') return [pengaduan.ringkasan(s)];
+    s.mode = 'pengaduan';
+    s.pertanyaan = null;
+    s.lanjutan = null;
+    const langkah = { isi: 'Ceritakan kejadian atau masukan Anda dan kapan terjadi.', lokasi: 'Ketik alamat/nama fasilitas beserta kota, atau kirim lokasi kejadian.', harapan: 'Apa harapan atau tindak lanjut yang Anda inginkan?' };
+    return [langkah[s.pengaduan.tahap]];
+  }
+  if (/^(about|about me|tentang|tentang rara|tentang selaras|selaras|#selaras)$/i.test(teks)) { s.mode = null; s.pertanyaan = null; s.lanjutan = null; return [tentangSelaras()]; }
+  if (/^(tips|tips hidup sehat|tips sehat)$/i.test(teks)) { s.mode = null; s.pertanyaan = null; s.lanjutan = null; return [P.TIPS]; }
+  if (s.mode === 'pengaduan') return pengaduan.lanjut(s, input);
+  if (pengaduan.RE_PENGADUAN.test(teks)) return pengaduan.mulai(s, teks);
 
   const jenisEksplisit = P.deteksiJenisFaskes(teks);
+  const keluhanAtauPerlindungan = BASIS.some(b => b.kunci.test(teks)) ||
+    /\b(dampak|pengaruh|mencegah|pencegahan|melindungi|perlindungan|tips|bahaya|berbahaya|menyebabkan)\b/i.test(teks);
+  // Bedakan permintaan data lingkungan dari gejala atau pertanyaan perlindungan kesehatan.
+  if (P.RE_UDARA.test(teks) && teks.length <= 80 && !keluhanAtauPerlindungan) return cekUdaraDariTeks(s, teks);
+  // Sedang di menu udara → teks pendek dianggap nama daerah
+  if (s.mode === 'udara' && teks.length <= 60 && !jenisEksplisit && !keluhanAtauPerlindungan) return cekUdaraDariTeks(s, teks);
+  if (s.mode === 'udara') s.mode = 'konsultasi';
+
   if (jenisEksplisit && (JENIS_SAJA.test(teks) || /\b(cari|carikan|terdekat|sekitar)\b/i.test(teks))) {
     s.mode = 'faskes';
     s.pertanyaan = null;
+    s.lanjutan = null;
     s.jenisFaskes = jenisEksplisit;
     const alamat = teks.replace(/\b(tolong|saya|mau|cari|carikan|apotek|apotik|puskesmas|klinik|rumah sakit|rs|terdekat|di|dekat|daerah|sekitar)\b/gi, ' ').replace(/\s+/g, ' ').trim();
     if (alamat.length >= 3) return cariDariAlamat(s, alamat);
@@ -197,11 +218,17 @@ async function proses(id, input, kirimSementara) {
     s.mode = 'konsultasi'; 
   }
 
-  K.catat(s, teks);
-  const pertanyaan = asesmen.berikutnya(s);
+  // Siapkan asesmen tanpa mencampur laporan pelayanan/lingkungan ke catatan medis.
+  const catatan = { ...s, profil: { ...s.profil }, keluhan: [...s.keluhan], asesmen: { ...s.asesmen } };
+  K.catat(catatan, teks);
+  const pertanyaan = asesmen.berikutnya(catatan);
 
   const tahap = pertanyaan ? 'menggali' : 'rekomendasi';
-  const ai = await tanyaAI(s.history, teks, s.mode, { ...asesmen.konteks(s), tahap });
+  const ai = await tanyaAI(s.history, teks, s.mode, { ...asesmen.konteks(catatan), tahap });
+  if (ai?.intent === 'pengaduan') return pengaduan.mulai(s, teks);
+  if (!ai || ['konsultasi', 'solusi', 'darurat'].includes(ai.intent)) {
+    for (const k of ['profil', 'keluhan', 'asesmen', 'lanjutan']) s[k] = catatan[k];
+  }
   sesiStore.tambahRiwayat(s, 'user', teks);
 
   if (!ai) {

@@ -1,5 +1,5 @@
 # Rara — Rawat Raga
-Asisten AI kesehatan WhatsApp pada layanan Sehatku. Prototipe konsultasi awal dengan alur layanan seperti aplikasi kesehatan: percakapan keluhan, panduan perawatan awal, dan pencarian fasilitas. Rara bukan dokter dan tidak menyediakan diagnosis, resep, booking dokter, pembayaran, atau pengantaran obat.
+Asisten AI WhatsApp pada layanan Sehatku dengan empat layanan: konsultasi awal kesehatan, lokasi fasilitas kesehatan, cuaca & kualitas udara, serta pengaduan masyarakat terkait kesehatan dan lingkungan. Rara mengidentifikasi kebutuhan dari pilihan menu atau pesan bebas, lalu memberi informasi, rekomendasi, atau arahan sesuai konteks pengguna. Rara bukan dokter dan tidak menyediakan diagnosis, resep, booking dokter, pembayaran, atau pengantaran obat.
 
 ## Menjalankan
 Kebutuhan: Node.js 18+ dan nomor WhatsApp untuk bot.
@@ -17,7 +17,8 @@ Dokumentasi: [Gemini generateContent](https://ai.google.dev/api/generate-content
 - **Sapaan pertama** dikirim sebagai banner `assets/banner-selaras.jpg` (Rara · Virtual Assistant #SELARAS) + **menu polling** yang bisa diketuk. WhatsApp tidak mengizinkan tombol untuk akun non-API resmi, jadi polling dipakai sebagai gantinya. Angka tetap bisa diketik.
 - Pengaturan `.env`: `MENU_INTERAKTIF` (banner), `MENU_POLLING` (polling / menu angka), `BANNER_FILE` (gambar banner).
 - Isi **Tentang #SELARAS** ada di `konten/selaras.txt` dan bisa diedit tanpa mengubah kode (langsung berlaku, tanpa restart).
-- **Info Kualitas Udara** memakai Open-Meteo Air Quality API (model CAMS, gratis untuk non-komersial, tanpa API key): indeks US AQI, PM2.5, PM10, kategori, dan anjuran.
+- **Cuaca & Kualitas Udara** memakai [Open-Meteo Weather API](https://open-meteo.com/en/docs) dan [Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (model CAMS): kondisi cuaca, suhu/terasa, kelembapan, curah hujan, angin, indeks US AQI, PM2.5, PM10, serta anjuran aktivitas dan perlindungan kesehatan. Keduanya diambil paralel; gangguan satu sumber tidak menghilangkan hasil sumber lain. Cuaca memakai zona waktu lokasi, sedangkan waktu kualitas udara ditampilkan dalam WIB. Angka merupakan perkiraan model dan bukan peringatan resmi. API publik tidak memerlukan key untuk penggunaan non-komersial sesuai ketentuan penyedia.
+- **Pengaduan Masyarakat** mengumpulkan kejadian/masukan dan waktu, lokasi teks/GPS, serta harapan tindak lanjut. Hasilnya draf yang dapat disalin pengguna; belum ada pengiriman ke instansi, nomor tiket, penyimpanan permanen, atau jaminan tindak lanjut. Draf terpisah dari catatan konsultasi.
 - **Susunan jawaban konsultasi:**
   1. *Tahap menggali* — tanggapan singkat atas jawaban pengguna → satu pertanyaan lanjutan (usia, durasi, suhu, riwayat/alergi, obat). Tanpa peringatan berulang.
   2. *Tahap rekomendasi* — 📋 data keluhan → 🔍 kemungkinan penyebab → ✅ yang bisa dilakukan sekarang → 🩺 kapan ke dokter → 🚨 tanda bahaya & ajakan ke IGD/119 di paling bawah.
@@ -26,20 +27,26 @@ Dokumentasi: [Gemini generateContent](https://ai.google.dev/api/generate-content
 ## Menu dan perintah
 | Input | Layanan |
 |---|---|
-| 1 / tentang | Tentang #SELARAS (isi dari `konten/selaras.txt`) |
-| 2 | Info kualitas udara — kirim lokasi atau ketik nama daerah |
-| 3 / konsultasi | Kesehatan pernapasan & konsultasi keluhan apa pun |
-| 4 / tips | Tips hidup sehat |
-| 5 | Cari klinik, puskesmas, apotek, rumah sakit |
-| 6 | Informasi darurat |
-| 7 / ringkasan / selesai | Ringkasan keterangan pengguna |
+| 1 / konsultasi | Konsultasi kesehatan: informasi awal keluhan, gejala ISPA, dan pencegahan |
+| 2 / cari faskes | Lokasi fasilitas kesehatan: puskesmas, rumah sakit, klinik, apotek |
+| 3 / cuaca / udara | Cuaca & kualitas udara — kirim lokasi atau ketik nama daerah |
+| 4 / pengaduan | Pengaduan masyarakat: keluhan, aspirasi, dan masukan kesehatan/lingkungan |
+| ringkasan / selesai | Ringkasan keterangan konsultasi pengguna |
+| ringkasan pengaduan | Lihat draf pengaduan sementara |
+| lanjut pengaduan | Lanjutkan draf setelah berpindah ke menu lain |
+| pengaduan baru / batal | Ganti draf / batalkan draf saat berada di alur pengaduan |
+| darurat | Informasi pertolongan darurat |
+| tips | Tips hidup sehat |
+| tentang | Tentang Rara / #SELARAS (isi dari `konten/selaras.txt`) |
 | privasi / bantuan | Privasi & batasan Rara |
 | menu / 0 | Kembali ke menu dengan catatan konsultasi tetap tersedia |
 | keluhan baru / reset / hapus data | Menghapus sesi bot dan memulai ulang |
 
-Polling memuat pilihan 1–6. Kalimat bebas juga dipahami, misalnya `kualitas udara di Depok` atau `cari apotek di Cilodong`.
+Polling dan menu teks memuat empat layanan dalam urutan yang sama. Kalimat bebas juga dipahami, misalnya `cuaca di Depok`, `kualitas udara di Depok`, `cari apotek di Cilodong`, atau `Saya mau lapor pembakaran sampah setiap sore`.
 
-Angka 1–7 dan 0 selalu perintah menu. Jawab usia dengan *usia 3 tahun*, durasi dengan *3 hari*, dan skala dengan *nyeri 3/10*. Keluhan baru milik orang lain sebaiknya diawali *keluhan baru* agar konteks tidak tercampur.
+Angka 1–4 dan 0 selalu perintah menu. Jawab usia dengan *usia 3 tahun*, durasi dengan *3 hari*, dan skala dengan *nyeri 3/10*. Keluhan baru milik orang lain sebaiknya diawali *keluhan baru* agar konteks tidak tercampur.
+
+Contoh pengaduan: `4` → `Sampah menumpuk dan dibakar sejak kemarin sore` → `Jl. Contoh, Depok` (atau lokasi WhatsApp) → `Mohon sampah diangkut dan pembakaran dihentikan`. Rara menampilkan draf berisi seluruh keterangan dan arahan untuk menyampaikannya ke pengelola fasilitas/dinas terkait. Ketik `menu` untuk berpindah layanan; draf tetap tersedia selama sesi aktif, lalu gunakan `lanjut pengaduan`.
 
 Contoh:
 - `Sudah 3 hari sakit kepala sebelah, kadang mual, usia 25`
@@ -56,8 +63,8 @@ Contoh:
 - Pesan per pengirim diproses berurutan untuk menjaga konteks. Riwayat AI dibatasi; catatan pengguna pada ringkasan menyimpan paling banyak 30 pesan.
 
 ## Privasi dan batas operasional
-Riwayat bot hanya di memori dan dibersihkan setelah 30 menit tidak aktif (dapat diatur melalui SESSION_TIMEOUT_MENIT). Reset/restart menghapus catatan bot, bukan pesan pada WhatsApp atau data yang telah diterima penyedia.
-Isi percakapan dikirim ke penyedia AI sesuai konfigurasi. Alamat/koordinat dipakai oleh penyedia pencarian Google/OSM. Jangan mengirim NIK, informasi pembayaran, atau dokumen pribadi.
+Riwayat bot dan draf pengaduan hanya di memori dan dibersihkan setelah 30 menit tidak aktif (dapat diatur melalui SESSION_TIMEOUT_MENIT). Reset/restart menghapus catatan bot, bukan pesan pada WhatsApp atau data yang telah diterima penyedia.
+Isi konsultasi dan pesan yang memerlukan pengenalan intent dikirim ke penyedia AI sesuai konfigurasi. Alur pengaduan yang sudah aktif diproses lokal tanpa AI. Alamat/koordinat pencarian dipakai oleh penyedia Google/OSM dan Open-Meteo sesuai layanan. Lokasi kejadian pada alur pengaduan hanya dimasukkan ke draf. Jangan mengirim NIK, informasi pembayaran, atau dokumen pribadi.
 Log pesan masuk tidak menampilkan nomor atau isi keluhan. Jangan mempublikasikan .env, .wwebjs_auth, atau .wwebjs_cache.
 whatsapp-web.js memakai otomasi WhatsApp Web. Untuk layanan produksi perlu evaluasi kebijakan Meta, integrasi WhatsApp Business Cloud API, tinjauan klinis, pengamanan data, dan sistem rujukan tenaga kesehatan.
 
@@ -70,9 +77,12 @@ whatsapp-web.js memakai otomasi WhatsApp Web. Untuk layanan produksi perlu evalu
 - src/faskes.js: pencarian fasilitas nyata
 - src/asesmen.js: pertanyaan lanjutan berdasarkan data yang belum terisi
 - src/mutu.js: filter pola respons AI dan penyusunan pertanyaan terarah
+- src/cuaca.js dan src/udara.js: data cuaca, kualitas udara, cache, dan penyajian anjuran
+- src/pengaduan.js: pengumpulan keterangan dan draf pengaduan sementara
 - src/whatsapp.js: antrean sampai pengiriman selesai serta deduplikasi event
 - src/pesan.js dan src/fallback.js: template serta panduan umum
 - test/bot.test.js: regresi alur tanpa koneksi WhatsApp/API asli
+- test/rara.test.js: pengaduan utuh melalui transport WhatsApp, perpindahan layanan, cuaca, dan kegagalan parsial sumber data
 - test/konsultasi.test.js, test/whatsapp.test.js, test/percakapan-whatsapp.test.js: asesmen, filter mutu, transport, dan percakapan utuh
 
 Rincian sumber panduan, cakupan pengujian, dan keterbatasan tersedia di [Mutu dan Pengujian](docs/MUTU-DAN-PENGUJIAN.md). Aturan medis belum mendapat peninjauan klinis. Pengiriman WhatsApp diuji dengan simulasi yang memakai transport dan handler asli; perubahan ini tidak mengirim pesan ke kontak nyata.

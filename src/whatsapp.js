@@ -8,16 +8,14 @@
 const P = require('./pesan');
 
 // Pilihan polling. Nilainya = nomor menu (P.MENU), jadi mengetuk sama dengan mengetik angkanya.
-// Tips hidup sehat (7) dan privasi tetap bisa diketik.
+// Ringkasan, darurat, tips, tentang, dan privasi tetap bisa diketik.
 const MENU_POLLING = {
   judul: 'Pilih layanan Rara 👇',
   opsi: [
     ['🩺 Konsultasi Kesehatan', '1'],
-    ['📋 Ringkasan Kesehatan', '2'],
-    ['📍 Cari Klinik / Apotek', '3'],
-    ['🚑 Nomor Darurat', '4'],
-    ['🌬️ Udara Saat Ini', '5'],
-    ['🙋‍♀️ About Me', '6'],
+    ['📍 Lokasi Fasilitas Kesehatan', '2'],
+    ['🌦️ Cuaca & Kualitas Udara', '3'],
+    ['💬 Pengaduan Masyarakat', '4'],
   ],
 };
 

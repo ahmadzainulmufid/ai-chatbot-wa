@@ -1,13 +1,15 @@
 🙋‍♀️ *About Me*
 
-Halo, aku *Rara*, *Virtual Assistant #SELARAS* di WhatsApp yang siap menemani kamu menjaga kesehatan, *24 jam*.
+Halo, aku *Rara*, *Virtual Assistant #SELARAS* di WhatsApp untuk kesehatan dan lingkungan.
 
 Yang bisa Rara bantu:
-• 🩺 Konsultasi awal keluhan kesehatan apa pun, termasuk pernapasan
-• 📋 Ringkasan keluhan untuk dibawa saat periksa ke dokter
-• 📍 Mencari klinik, puskesmas, apotek, dan rumah sakit terdekat
-• 🚑 Nomor darurat
-• 🌬️ Info kualitas udara di sekitar kamu
-• ❤️ Tips hidup sehat (ketik *tips*)
+• *1* 🩺 Konsultasi awal keluhan kesehatan, gejala ISPA, dan saran pencegahan
+• *2* 📍 Mencari puskesmas, rumah sakit, klinik, dan apotek terdekat
+• *3* 🌦️ Cuaca terkini, kualitas udara, dan anjuran perlindungan kesehatan
+• *4* 💬 Menampung keluhan, aspirasi, dan masukan kesehatan atau lingkungan dalam draf pengaduan
+
+Ketik *ringkasan* untuk catatan konsultasi, *darurat* untuk informasi pertolongan, atau *tips* untuk tips hidup sehat.
+
+Pengaduan hanya berupa draf sementara dalam sesi chat, belum dikirim ke instansi.
 
 _Rara memberi informasi awal dan bukan pengganti pemeriksaan dokter._

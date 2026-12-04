@@ -4,20 +4,20 @@ const cfg = require('./config');
 const MENU = `Pilih layanan yang Anda butuhkan (balas angkanya):
 
 *1.* 🩺 Konsultasi Kesehatan
-*2.* 📋 Ringkasan Kesehatan
-*3.* 📍 Cari Klinik / Apotek
-*4.* 🚑 Nomor Darurat
-*5.* 🌬️ Udara Saat Ini
-*6.* 🙋‍♀️ About Me
-*7.* ❤️ Tips Hidup Sehat
+*2.* 📍 Lokasi Fasilitas Kesehatan
+*3.* 🌦️ Cuaca & Kualitas Udara
+*4.* 💬 Pengaduan Masyarakat
 
 Langsung ceritakan keluhan apa pun juga boleh. 😊
 
-Perintah: *menu*, *ringkasan*, *keluhan baru*, *privasi*.
+Layanan lain: *ringkasan* (Ringkasan Kesehatan), *darurat*, *tips*, *tentang*, *privasi*.
+Perintah: *menu*, *keluhan baru*, *hapus data*.
 
 Saat konsultasi, balas *usia 25* atau *nyeri 3/10* agar angka tidak dianggap pilihan menu.`;
 
-const SAPAAN = `Halo, Aku *${cfg.BOT_NAME}*! 👋 *Virtual Assistant #SELARAS* yang siap menemani kamu 24 jam.
+const SAPAAN = `Halo, Aku *${cfg.BOT_NAME}*! 👋 *Virtual Assistant #SELARAS* untuk kesehatan dan lingkungan.
+
+Saya membantu konsultasi awal, menemukan fasilitas kesehatan, mengecek cuaca dan kualitas udara, serta menyusun pengaduan masyarakat sesuai kebutuhan Anda.
 
 ${MENU}
 
@@ -31,7 +31,7 @@ const DARURAT = `🚑 *KONDISI DARURAT — segera cari pertolongan!*
 
 Jangan menunggu balasan chat. Bila memungkinkan, minta orang di sekitar Anda menemani.
 
-Ketik *3* lalu kirim lokasi untuk mencari rumah sakit terdekat.`;
+Ketik *2* lalu kirim lokasi untuk mencari rumah sakit terdekat.`;
 
 const KRISIS_JIWA = `Saya ikut prihatin Anda sedang merasa seberat ini. 💙 Anda tidak sendirian, dan perasaan ini bisa dibantu.
 
@@ -41,15 +41,16 @@ Kalau bisa, kabari orang yang Anda percaya untuk menemani sekarang. Saya tetap d
 
 const TENTANG = `ℹ️ *Privasi & Batasan Rara*
 
-Rara adalah asisten AI untuk tanya jawab kesehatan, info kualitas udara, tips hidup sehat, dan pencarian fasilitas kesehatan.
+Rara adalah asisten AI untuk konsultasi awal kesehatan, pencarian fasilitas kesehatan, cuaca dan kualitas udara, serta draf pengaduan kesehatan dan lingkungan.
 
 Rara bukan dokter. Diagnosis, resep, jadwal dokter, pemesanan konsultasi, pembayaran, serta pengantaran obat belum tersedia. Hubungi fasilitas yang ditemukan untuk layanan tersebut.
 
-Catatan konsultasi hanya disimpan sementara (hilang setelah 30 menit tidak aktif). Ketik *hapus data* untuk menghapusnya sekarang.`;
+Catatan konsultasi dan draf pengaduan disimpan sementara dalam sesi (hilang setelah ${cfg.SESSION_TIMEOUT_MENIT} menit tidak aktif atau bot dimulai ulang). Pengaduan belum dikirim ke instansi mana pun.
+Isi konsultasi dikirim ke penyedia AI; lokasi pencarian dipakai oleh penyedia peta, cuaca, dan kualitas udara. Jangan kirim NIK atau dokumen pribadi. Ketik *hapus data* untuk menghapus sesi sekarang.`;
 
 const KONSULTASI = `🩺 *Konsultasi Kesehatan*
 
-Ceritakan keluhan Anda: apa yang dirasakan, *sejak kapan*, dan *usia* Anda. Semua keluhan boleh ditanyakan, termasuk keluhan pernapasan seperti batuk, pilek, sesak, atau asma kambuh.
+Ceritakan keluhan Anda: apa yang dirasakan, *sejak kapan*, dan *usia* Anda. Semua keluhan boleh ditanyakan, termasuk gejala ISPA seperti batuk dan pilek, serta pencegahannya.
 
 Contoh: _"Batuk berdahak sejak 3 hari, usia 22 tahun."_
 
@@ -58,7 +59,7 @@ Contoh: _"Batuk berdahak sejak 3 hari, usia 22 tahun."_
 const TIPS = `❤️ *Tips Hidup Sehat ala Rara*
 
 🌬️ *Jaga paru-paru*
-• Cek kualitas udara sebelum beraktivitas di luar (ketik *5*). Saat udara tidak sehat, kurangi aktivitas berat di luar.
+• Cek cuaca dan kualitas udara sebelum beraktivitas di luar (ketik *3*). Saat udara tidak sehat, kurangi aktivitas berat di luar.
 • Pakai masker yang rapat (KN95/N95) saat polusi tinggi; masker kain kurang efektif menyaring PM2.5.
 • Jauhi asap rokok dan pembakaran sampah. Berhenti merokok adalah langkah terbaik untuk paru-paru.
 • Jaga ventilasi rumah: buka jendela saat udara baik, tutup saat polusi tinggi.
@@ -76,7 +77,7 @@ const TIPS = `❤️ *Tips Hidup Sehat ala Rara*
 
 Mau tips khusus? Tanyakan saja, misalnya _"tips olahraga saat polusi"_ atau _"tips tidur nyenyak"_.`;
 
-const MINTA_LOKASI_UDARA = `🌬️ *Info Kualitas Udara*
+const MINTA_LOKASI_UDARA = `🌦️ *Cuaca & Kualitas Udara*
 
 Silakan *kirim lokasi* Anda:
 📎 (Lampiran) → *Lokasi* → *Kirim lokasi Anda saat ini*
@@ -95,7 +96,7 @@ Mau jenis tertentu? Ketik: *apotek*, *puskesmas*, *klinik*, atau *rs*.`;
 const RE_DARURAT = /(nyeri|sakit) (di )?dada|dada\b.{0,20}\b(nyeri|sakit|sesak|tertekan|ditekan)|dada (sesak|tertekan|nyeri)|sesak (napas|nafas) (berat|parah|hebat)|tidak bisa (bernapas|bernafas|napas|nafas)|pingsan|tidak sadar|kejang|stroke|bicara pelo|wajah (mencong|miring)|lumpuh (mendadak|sebelah)|perdarahan (hebat|banyak)|pendarahan (hebat|banyak)|muntah darah|keracunan|overdosis|digigit ular|kecelakaan/i;
 const RE_KRISIS = /bunuh diri|ingin mati|pengen mati|pengin mati|mau mati aja|mengakhiri hidup|akhiri hidup|menyakiti diri|self ?harm/i;
 const RE_TERIMA_KASIH = /^(terima ?kasih|makasih|trims|thanks|thank you|ok(e|ey)?|sip|siap|baik)\b/i;
-const RE_UDARA = /kualitas udara|polusi(?: udara)?|\baqi\b|\bispu\b|indeks udara|udara (?:hari ini|sekarang|di)/i;
+const RE_UDARA = /kualitas udara|polusi(?: udara)?|\baqi\b|\bispu\b|indeks udara|udara (?:hari ini|sekarang|di)|\bcuaca\b|(?:suhu|hujan) (?:hari ini|sekarang|di)/i;
 const RE_SAPA = /^(hai|halo|hallo|hi|hello|p|ping|assalamu|selamat (pagi|siang|sore|malam)|mulai|start|menu)\b/i;
 
 function adalahPenutup(teks) {
