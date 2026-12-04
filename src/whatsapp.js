@@ -32,6 +32,23 @@ const FASKES_POLLING = {
 
 const BARIS_JENIS_FASKES = /\n*Mau jenis tertentu\? Ketik:[^\n]*/;
 
+// Klasifikasikan error tanpa mencetak nomor, caption, path pribadi, atau payload media.
+function alasanKirim(error) {
+  const pesan = String(error?.message || error || '');
+  if (error?.code === 'ENOENT') return '[BANNER_TIDAK_ADA] Periksa BANNER_FILE dan folder assets di server.';
+  if (error?.code === 'EACCES' || error?.code === 'EPERM') return '[BANNER_AKSES] File banner tidak dapat dibaca oleh proses bot.';
+  if (/Data passed to getter must include an id|__x_id|getValidatedSender/i.test(pesan)) {
+    return '[WA_MEDIA_ID] Bug media WhatsApp Web; jalankan npm ci untuk memasang versi pada package-lock.json, lalu restart bot.';
+  }
+  if (/upload failed|media entry was not created/i.test(pesan)) return '[WA_MEDIA_UPLOAD] Unggah media gagal; periksa koneksi WhatsApp Web.';
+  if (/markedUnread|sendSeen|markSeen|getLastMsgKeyForAction/i.test(pesan)) return '[WA_SEEN] WhatsApp Web gagal menandai chat terbaca; perbarui dependensi dan restart bot.';
+  if (/Timeout|timed out/i.test(pesan) || error?.name === 'TimeoutError') return '[WA_TIMEOUT] Pengiriman melewati batas waktu; status penerimaan belum pasti.';
+  if (/Execution context was destroyed|Target closed|Session closed|Protocol error/i.test(pesan)) return '[WA_SESI] Sesi browser WhatsApp terganggu; periksa status koneksi bot.';
+  if (/InvalidMedia|media-fault|OpaqueData|prepRawMedia/i.test(pesan)) return '[WA_MEDIA_PREP] WhatsApp Web gagal menyiapkan media.';
+  if (error?.code === 'WA_NO_MESSAGE') return '[WA_TANPA_HASIL] WhatsApp Web tidak mengembalikan pesan terkirim.';
+  return '[WA_KIRIM] Pengiriman ditolak WhatsApp Web; periksa versi whatsapp-web.js dan koneksi bot.';
+}
+
 // Ubah satu balasan teks menjadi daftar kiriman (teks / gambar / polling).
 // polling=false (bawaan): sapaan = banner + menu angka dalam SATU pesan; selebihnya teks biasa.
 // polling=true            : menu & jenis faskes dikirim sebagai polling yang bisa diketuk.
@@ -79,7 +96,12 @@ function buatPenerima({ client, handle, log = console, waktu = Date.now, interak
     if (item.tipe === 'teks') return kirimTeks(item.teks);
     try {
       if (item.tipe === 'gambar') {
-        await client.sendMessage(chatId, ambilBanner(), { caption: item.caption });
+        const terkirim = await client.sendMessage(chatId, ambilBanner(), { caption: item.caption });
+        if (!terkirim?.id?._serialized) {
+          const err = new Error('WhatsApp tidak mengembalikan pesan');
+          err.code = 'WA_NO_MESSAGE';
+          throw err;
+        }
         return;
       }
       if (item.tipe === 'polling' && Poll) {
@@ -92,7 +114,7 @@ function buatPenerima({ client, handle, log = console, waktu = Date.now, interak
         return;
       }
     } catch (e) {
-      log.error(`Kirim ${item.tipe} gagal, memakai teks biasa.`);
+      log.error(`Kirim ${item.tipe} gagal. ${alasanKirim(e)} Memakai teks biasa.`);
     }
     return kirimTeks(item.cadangan);
   }
