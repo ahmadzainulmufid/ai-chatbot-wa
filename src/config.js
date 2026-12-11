@@ -1,5 +1,7 @@
 require('dotenv').config();
 const batasAI = Number(process.env.AI_TIMEOUT_MS || 45000);
+const bilangan = (nilai, awal, min, max) => Number.isFinite(Number(nilai)) && Number(nilai) >= min && Number(nilai) <= max ? Math.round(Number(nilai)) : awal;
+const radiusMaks = bilangan(process.env.MAX_RADIUS_METER, 10000, 500, 50000);
 
 module.exports = {
   AI_PROVIDER: (process.env.AI_PROVIDER || 'gemini').toLowerCase(),
@@ -26,8 +28,10 @@ module.exports = {
 
   BOT_NAME: process.env.BOT_NAME || 'Rara',
   AI_TIMEOUT_MS: Number.isFinite(batasAI) && batasAI >= 5000 && batasAI <= 120000 ? Math.round(batasAI) : 45000,
-  RADIUS_METER: parseInt(process.env.RADIUS_METER || '3000', 10),
-  MAX_HASIL: parseInt(process.env.MAX_HASIL || '5', 10),
+  RADIUS_METER: Math.min(bilangan(process.env.RADIUS_METER, 3000, 100, 50000), radiusMaks),
+  MAX_RADIUS_METER: radiusMaks,
+  MAX_HASIL: bilangan(process.env.MAX_HASIL, 5, 1, 10),
+  NOMINATIM_URL: process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search',
   SESSION_TIMEOUT_MENIT: parseInt(process.env.SESSION_TIMEOUT_MENIT || '30', 10),
   MAX_HISTORY: 16,
 };

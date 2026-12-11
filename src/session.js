@@ -26,6 +26,8 @@ function reset(s) {
   s.profil = {};
   s.keluhan = [];
   s.lokasi = null;
+  s.pilihanLokasi = null;
+  s.radiusFaskes = null;
   s.pertanyaan = null;
   s.skriningAlergi = false;
   s.asesmen = {};

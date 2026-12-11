@@ -11,7 +11,16 @@ const cuaca = require('./cuaca');
 const pengaduan = require('./pengaduan');
 const fs = require('fs');
 const path = require('path');
+const cfg = require('./config');
 const antrean = new Map();
+
+function tawarkanLokasi(s, titik, tujuan) {
+  s.pilihanLokasi = { tujuan, daftar: titik.pilihan };
+  s.lokasi = null;
+  return ['Ada beberapa titik yang cocok. Pilih yang dimaksud:\n\n' + titik.pilihan.map((p, i) =>
+    `*${i + 1}.* ${p.nama}\nhttps://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`).join('\n\n') +
+    '\n\nKetik *lokasi 1* (sesuaikan nomor), tulis alamat beserta patokan/nomor bangunan, atau kirim GPS.'];
+}
 
 // Isi "Tentang #SELARAS" dibaca dari konten/selaras.txt agar mudah diedit tanpa mengubah kode.
 function tentangSelaras() {
@@ -41,6 +50,7 @@ async function jalankanCekUdara(s, lat, lon, namaLokasi, dariGps = false) {
 
 async function cekUdaraDariTeks(s, teks) {
   s.mode = 'udara';
+  s.pilihanLokasi = null;
   s.pertanyaan = null;
   s.lanjutan = null;
   const alamat = teks.replace(KATA_LOKASI, ' ').replace(/[?!.,&]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -48,6 +58,7 @@ async function cekUdaraDariTeks(s, teks) {
     try {
       const titik = await faskes.geocode(alamat);
       if (!titik) return [`Maaf, lokasi "${alamat}" tidak ditemukan. Coba tulis lebih lengkap (kecamatan + kota) atau kirim lokasi lewat 📎 → Lokasi.`];
+      if (titik.pilihan?.length > 1) return tawarkanLokasi(s, titik, 'udara');
       return jalankanCekUdara(s, titik.lat, titik.lon, titik.nama);
     } catch (err) {
       console.error('[Geocode] Gagal:', err.message);
@@ -60,33 +71,36 @@ async function cekUdaraDariTeks(s, teks) {
 
 const JENIS_SAJA = /^(apotek|apotik|puskesmas|klinik|rs|rumah sakit|semua)$/i;
 
-async function jalankanCariFaskes(s, lat, lon, namaLokasi, dariGps = false) {
+async function jalankanCariFaskes(s, lat, lon, namaLokasi, dariGps = false, acuan = {}) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return ['Koordinat tidak valid. Kirim ulang lokasi melalui WhatsApp.'];
   }
-  s.lokasi = { lat, lon, namaLokasi, dariGps };
+  s.mode = 'faskes';
+  s.lokasi = { lat, lon, namaLokasi, dariGps, acuan };
+  s.pilihanLokasi = null;
   if (s.kirimSementara) {
     try { await s.kirimSementara('🔎 Sedang mencari faskes terdekat, mohon tunggu sebentar...'); } catch {}
   }
   try {
-    const hasil = await faskes.cariFaskes(lat, lon, s.jenisFaskes);
-    return [faskes.formatHasil(hasil, s.jenisFaskes, namaLokasi, lat, lon, dariGps),
-      'Ada lagi yang bisa dibantu? Ketik *menu* untuk kembali, atau ceritakan keluhan Anda.'];
+    const hasil = await faskes.cariFaskes(lat, lon, s.jenisFaskes, s.radiusFaskes || cfg.RADIUS_METER);
+    return [faskes.formatHasil(hasil, s.jenisFaskes, namaLokasi, lat, lon, dariGps, acuan)];
   } catch (err) {
     console.error('[Faskes] Gagal:', err.message);
     // Tetap beri link Google Maps di sekitar lokasi pengguna
-    return [faskes.formatHasil({ hasil: [], radius: 0 }, s.jenisFaskes, namaLokasi, lat, lon, dariGps),
-      'Ada lagi yang bisa dibantu? Ketik *menu* untuk kembali, atau ceritakan keluhan Anda.'];
+    return [faskes.formatHasil({ hasil: [], radius: s.radiusFaskes || cfg.RADIUS_METER }, s.jenisFaskes, namaLokasi, lat, lon, dariGps, acuan)];
   }
 }
 
 async function cariDariAlamat(s, alamat) {
+  s.radiusFaskes = cfg.RADIUS_METER;
+  s.pilihanLokasi = null;
   try {
     const titik = await faskes.geocode(alamat);
     if (!titik) {
       return [`Maaf, lokasi "${alamat}" tidak ditemukan. Coba tulis lebih lengkap (kelurahan/kecamatan + kota) atau kirim lokasi lewat 📎 → Lokasi.`];
     }
-    return jalankanCariFaskes(s, titik.lat, titik.lon, titik.nama);
+    if (titik.pilihan?.length > 1) return tawarkanLokasi(s, titik, 'faskes');
+    return jalankanCariFaskes(s, titik.lat, titik.lon, titik.nama, false, titik.acuan || { kueri: alamat });
   } catch (err) {
     console.error('[Geocode] Gagal:', err.message);
     return ['Maaf, pencarian alamat sedang bermasalah. Silakan kirim lokasi lewat 📎 → *Lokasi* saja ya.'];
@@ -105,6 +119,8 @@ async function proses(id, input, kirimSementara) {
 
   if (input.lokasi) {
     s.baru = false;
+    s.pilihanLokasi = null;
+    s.radiusFaskes = cfg.RADIUS_METER;
     if (s.mode === 'pengaduan') return pengaduan.lanjut(s, input);
     if (s.mode === 'udara') return jalankanCekUdara(s, input.lokasi.lat, input.lokasi.lon, input.lokasi.nama, true);
     s.mode = 'faskes';
@@ -130,6 +146,7 @@ async function proses(id, input, kirimSementara) {
   if (/^(privasi|bantuan)$/i.test(teks)) return [P.TENTANG];
 
   if ((P.RE_SAPA.test(teks) && teks.length <= 30) || teks === '0') {
+    s.pilihanLokasi = null;
     const pertama = s.baru;
     s.baru = false;
     s.mode = null;
@@ -138,6 +155,7 @@ async function proses(id, input, kirimSementara) {
     return [pertama ? P.SAPAAN : P.MENU];
   }
   if (P.adalahPenutup(teks)) {
+    s.pilihanLokasi = null;
     s.baru = false;
     s.mode = null;
     s.pertanyaan = null;
@@ -149,14 +167,36 @@ async function proses(id, input, kirimSementara) {
     // Pesan pertama langsung berisi keluhan → tetap diproses, tidak dipaksa lewat menu
   }
 
+  const pilihan = teks.match(/^(?:pilih\s+)?lokasi\s+(\d+)$/i);
+  if (pilihan && s.pilihanLokasi) {
+    const { tujuan, daftar } = s.pilihanLokasi;
+    const titik = daftar[Number(pilihan[1]) - 1];
+    if (!titik) return [`Pilih nomor lokasi antara 1 dan ${daftar.length}, misalnya *lokasi 1*.`];
+    s.pilihanLokasi = null;
+    return tujuan === 'udara' ? jalankanCekUdara(s, titik.lat, titik.lon, titik.nama)
+      : jalankanCariFaskes(s, titik.lat, titik.lon, titik.nama, false, titik.acuan);
+  }
+  const radius = teks.match(/^radius\s+(\d+(?:[.,]\d+)?)\s*(km|m)$/i);
+  if (/^perluas radius$/i.test(teks) || radius) {
+    if (!s.lokasi) return ['Tentukan alamat atau kirim lokasi GPS dahulu. Ketik *2* untuk mencari faskes.'];
+    const nilai = radius ? Number(radius[1].replace(',', '.')) * (radius[2].toLowerCase() === 'km' ? 1000 : 1)
+      : Math.min((s.radiusFaskes || cfg.RADIUS_METER) * 3, cfg.MAX_RADIUS_METER);
+    if (nilai < 100 || nilai > cfg.MAX_RADIUS_METER) return [`Radius harus 100 m sampai ${cfg.MAX_RADIUS_METER / 1000} km.`];
+    s.radiusFaskes = nilai;
+    const l = s.lokasi;
+    return jalankanCariFaskes(s, l.lat, l.lon, l.namaLokasi, l.dariGps, l.acuan);
+  }
+
   // ===== Menu (sama dengan urutan polling) =====
   if (/^(1|konsultasi|konsultasi kesehatan|pernapasan|kesehatan pernapasan)$/i.test(teks)) {
+    s.pilihanLokasi = null;
     s.mode = 'konsultasi';
     s.pertanyaan = null;
     s.lanjutan = null;
     return [P.KONSULTASI];
   }
   if (/^(2|cari faskes|lokasi fasilitas kesehatan|fasilitas kesehatan|cari klinik \/ apotek)$/i.test(teks)) {
+    s.pilihanLokasi = null;
     s.mode = 'faskes';
     s.pertanyaan = null;
     s.lanjutan = null;
@@ -165,7 +205,7 @@ async function proses(id, input, kirimSementara) {
   }
   if (/^(darurat|nomor darurat)$/i.test(teks)) { s.mode = 'darurat'; s.lanjutan = null; s.jenisFaskes = 'rs'; return [P.DARURAT]; }
   if (/^(3|udara|udara saat ini|cek udara|cuaca|cuaca (?:&|dan) kualitas udara)$/i.test(teks)) return cekUdaraDariTeks(s, '');
-  if (/^(4|pengaduan masyarakat|pengaduan baru)$/i.test(teks)) return pengaduan.mulai(s);
+  if (/^(4|pengaduan masyarakat|pengaduan baru)$/i.test(teks)) { s.pilihanLokasi = null; return pengaduan.mulai(s); }
   if (/^lanjut pengaduan$/i.test(teks)) {
     if (!s.pengaduan || s.pengaduan.tahap === 'selesai') return [pengaduan.ringkasan(s)];
     s.mode = 'pengaduan';
@@ -177,7 +217,7 @@ async function proses(id, input, kirimSementara) {
   if (/^(about|about me|tentang|tentang rara|tentang selaras|selaras|#selaras)$/i.test(teks)) { s.mode = null; s.pertanyaan = null; s.lanjutan = null; return [tentangSelaras()]; }
   if (/^(tips|tips hidup sehat|tips sehat)$/i.test(teks)) { s.mode = null; s.pertanyaan = null; s.lanjutan = null; return [P.TIPS]; }
   if (s.mode === 'pengaduan') return pengaduan.lanjut(s, input);
-  if (pengaduan.RE_PENGADUAN.test(teks)) return pengaduan.mulai(s, teks);
+  if (pengaduan.RE_PENGADUAN.test(teks)) { s.pilihanLokasi = null; return pengaduan.mulai(s, teks); }
 
   const jenisEksplisit = P.deteksiJenisFaskes(teks);
   const keluhanAtauPerlindungan = BASIS.some(b => b.kunci.test(teks)) ||
@@ -197,7 +237,7 @@ async function proses(id, input, kirimSementara) {
     if (alamat.length >= 3) return cariDariAlamat(s, alamat);
     if (s.lokasi) {
       const l = s.lokasi;
-      return jalankanCariFaskes(s, l.lat, l.lon, l.namaLokasi, l.dariGps);
+      return jalankanCariFaskes(s, l.lat, l.lon, l.namaLokasi, l.dariGps, l.acuan);
     }
     return [P.MINTA_LOKASI(faskes.LABEL[jenisEksplisit].toLowerCase())];
   }

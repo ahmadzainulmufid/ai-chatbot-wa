@@ -89,7 +89,8 @@ const MINTA_LOKASI = (jenis) => `Baik, saya carikan ${jenis === 'semua' ? 'klini
 Silakan *kirim lokasi* Anda:
 📎 (Lampiran) → *Lokasi* → *Kirim lokasi Anda saat ini*
 
-Atau ketik nama daerah/alamat, contoh: _Citeureup Bogor_ atau _Jl. Margonda Depok_.
+Atau ketik alamat beserta kota dan nomor bangunan/patokan, contoh: _Jl. Margonda Depok dekat Stasiun Pondok Cina_.
+Jarak akan dihitung dari titik acuan alamat itu. GPS lebih tepat untuk posisi Anda.
 
 Mau jenis tertentu? Ketik: *apotek*, *puskesmas*, *klinik*, atau *rs*.`;
 
