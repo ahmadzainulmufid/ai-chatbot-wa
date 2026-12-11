@@ -6,9 +6,10 @@ const login = require('./src/login');
 const { handle } = require('./src/handler');
 const { aiAktif } = require('./src/ai');
 const { buatPenerima } = require('./src/whatsapp');
+const { pasangPemulihan } = require('./src/pemulihan');
 
 const client = new Client({
-  authStrategy: new LocalAuth({ clientId: 'sehatku' }), // sesi login disimpan di folder .wwebjs_auth
+  authStrategy: new LocalAuth({ clientId: 'sehatku', dataPath: path.join(__dirname, '.wwebjs_auth') }),
   ...login.opsiClient(cfg.PAIRING_NUMBER), // tanpa QR bila PAIRING_NUMBER diisi
   puppeteer: {
     headless: true,
@@ -40,4 +41,5 @@ const terima = buatPenerima({
 client.on('message', terima);
 client.on('vote_update', terima.pilihan); // pilihan polling diproses seperti pesan
 
-client.initialize();
+const pemulihan = pasangPemulihan(client);
+void pemulihan.mulai();

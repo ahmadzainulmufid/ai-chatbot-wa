@@ -54,9 +54,11 @@ function pasang(client, { nomorMentah = '', port = 0, token = '', log = console 
     log.log('[Login] Login berhasil. Memuat chat WhatsApp, biarkan HP nomor bot tetap online...');
   });
   client.on('loading_screen', (persen) => {
-    status.keadaan = 'memuat';
-    status.qr = status.kode = null;
-    status.info = `Memuat chat WhatsApp... ${persen}%`;
+    if (status.keadaan !== 'terhubung') {
+      status.keadaan = 'memuat';
+      status.qr = status.kode = null;
+      status.info = `Memuat chat WhatsApp... ${persen}%`;
+    }
     log.log(`[Login] Memuat WhatsApp ${persen}%`);
   });
   client.on('ready', () => {
@@ -64,8 +66,14 @@ function pasang(client, { nomorMentah = '', port = 0, token = '', log = console 
     status.kode = status.qr = null;
     status.info = 'WhatsApp bot terhubung.';
   });
-  client.on('auth_failure', () => { status.keadaan = 'terputus'; status.info = 'Login gagal. Restart bot untuk mencoba lagi.'; });
-  client.on('disconnected', (r) => { status.keadaan = 'terputus'; status.info = `Terputus (${r}). Restart bot untuk login ulang.`; });
+  client.on('auth_failure', () => { status.keadaan = 'terputus'; status.qr = status.kode = null; status.info = 'Login gagal. Proses akan diakhiri agar pengelola proses dapat mencoba lagi.'; });
+  client.on('disconnected', (r) => {
+    status.keadaan = 'terputus';
+    status.qr = status.kode = null;
+    status.info = r === 'LOGOUT'
+      ? 'Akun keluar. Tunggu QR/kode baru, lalu tautkan ulang perangkat.'
+      : 'Koneksi terputus. Proses akan diakhiri agar pengelola proses dapat mencoba lagi.';
+  });
 
   log.log(nomor
     ? `[Login] Mode kode tautan (tanpa QR) untuk nomor +${nomor}. Menunggu kode dari WhatsApp...`
