@@ -21,6 +21,12 @@ Di Linux/macOS gunakan `npm`. Tidak perlu mengganti API key hanya karena model m
 Dokumentasi: [Gemini generateContent](https://ai.google.dev/api/generate-content).
 
 
+## Menjalankan terus-menerus di server
+
+Untuk VPS AlmaLinux, ikuti [panduan server dan pemulihan koneksi](docs/SERVER-ALMALINUX.md). Gunakan `ecosystem.config.js` untuk satu proses PM2, simpan daftar proses, lalu pasang startup systemd. Kode memeriksa koneksi WhatsApp dan mengakhiri proses yang rusak agar pengelola proses dapat memulai ulang. Menjalankan `npm start` saja belum menyediakan restart otomatis. Akun yang logout tetap perlu ditautkan ulang.
+
+Pada `whatsapp-web.js` 1.34.8, `index.js` memasang workaround benturan binding seperti `onQRChangedEvent ... already exists` sebelum memuat `Client`. Workaround ada di `src/kompatibilitas-whatsapp.js`, sehingga tidak perlu mengedit `node_modules`. Pasang seluruh file kode yang sesuai bersama-sama. Pemeriksaan koneksi juga memeriksa keberadaan fungsi kirim/penerima pesan; progres sinkronisasi setelah `ready` tidak memicu restart pemuatan yang keliru.
+
 ## Tampilan menu & susunan jawaban
 - **Sapaan pertama** dikirim sebagai banner `assets/banner-selaras.jpg` (Rara · Virtual Assistant #SELARAS) + **menu polling** yang bisa diketuk. WhatsApp tidak mengizinkan tombol untuk akun non-API resmi, jadi polling dipakai sebagai gantinya. Angka tetap bisa diketik.
 - Pengaturan `.env`: `MENU_INTERAKTIF` (banner), `MENU_POLLING` (polling / menu angka), `BANNER_FILE` (gambar banner).
