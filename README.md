@@ -1,6 +1,10 @@
 # Rara — Rawat Raga
 Asisten AI WhatsApp pada layanan Sehatku dengan empat layanan: konsultasi awal kesehatan, lokasi fasilitas kesehatan, cuaca & kualitas udara, serta pengaduan masyarakat terkait kesehatan dan lingkungan. Rara mengidentifikasi kebutuhan dari pilihan menu atau pesan bebas, lalu memberi informasi, rekomendasi, atau arahan sesuai konteks pengguna. Rara bukan dokter dan tidak menyediakan diagnosis, resep, booking dokter, pembayaran, atau pengantaran obat.
 
+## Panduan belajar dari nol
+
+Untuk bahan mengajar pemula, baca [Panduan Membuat Chatbot Rara dari Nol](docs/PANDUAN-MEMBUAT-RARA-DARI-NOL.md). Panduan dimulai dari folder kosong, instalasi alat dan library melalui npm, penulisan bot latihan, simulasi, koneksi WhatsApp, hingga pengembangan menuju struktur Rara lengkap.
+
 ## Menjalankan
 Kebutuhan: Node.js 18+ dan nomor WhatsApp untuk bot.
 1. Jalankan `npm.cmd install` di Windows.
