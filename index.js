@@ -1,4 +1,6 @@
 const path = require('path');
+const { pasangKompatibilitas } = require('./src/kompatibilitas-whatsapp');
+if (pasangKompatibilitas()) console.log('[WA_KOMPAT] Perlindungan benturan binding WhatsApp 1.34.8 aktif.');
 const { Client, LocalAuth, Poll, MessageMedia } = require('whatsapp-web.js');
 const versiWhatsApp = require('whatsapp-web.js/package.json').version;
 const cfg = require('./src/config');
