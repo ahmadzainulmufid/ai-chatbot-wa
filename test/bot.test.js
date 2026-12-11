@@ -11,7 +11,7 @@ test('konsultasi mengingat keluhan, menu mempertahankan, reset menghapus', async
   const id = 'uji-konsultasi';
   await handle(id, { teks: '1' });
   const jawaban = await handle(id, { teks: 'Sudah 3 hari sakit kepala sebelah, kadang mual, usia 25' });
-  assert.match(jawaban.join(''), /Sakit Kepala/);
+  assert.match(jawaban.join(''), /Sakit kepala/);
   await handle(id, { teks: 'menu' });
   assert.match((await handle(id, { teks: 'ringkasan' })).join(''), /25 tahun/);
   await handle(id, { teks: 'hapus data' });
@@ -31,7 +31,7 @@ test('durasi sehari-hari tidak ditanyakan ulang dan usia bayi bukan durasi', asy
   for (const durasi of ['sejak kemarin', 'dari tadi pagi', 'mulai semalam', 'hari ini', 'barusan']) {
     const id = `uji-durasi-${durasi}`;
     const reply = (await handle(id, { teks: `saya demam ${durasi}, badan pegal, usia 21 tahun` })).join('');
-    assert.match(reply, /Saran awal untuk Demam/);
+    assert.match(reply, /Demam.*infeksi/);
     assert.doesNotMatch(reply, /Keluhan ini mulai sejak kapan/);
     assert.equal(store.ambil(id).profil.durasi, durasi);
   }
@@ -41,7 +41,7 @@ test('durasi sehari-hari tidak ditanyakan ulang dan usia bayi bukan durasi', asy
 });
 
 test('obat tidak dianggap pencarian apotek dan keluhan setelah oke diproses', async () => {
-  assert.match((await handle('uji-obat', { teks: 'obat sakit kepala, usia 25, sejak 2 hari' })).join(''), /Sakit Kepala/);
+  assert.match((await handle('uji-obat', { teks: 'obat sakit kepala, usia 25, sejak 2 hari' })).join(''), /Sakit kepala/);
   await handle('uji-obat', { teks: 'oke tapi sekarang mual' });
   assert.match(store.ambil('uji-obat').keluhan.at(-1), /mual/);
 });
@@ -92,8 +92,8 @@ test('timeout kembali ke cadangan dengan keluhan dan durasi tetap diingat', asyn
   global.fetch = async () => { const e = new Error('timed out'); e.name = 'TimeoutError'; throw e; };
   try {
     const reply = (await handle('uji-timeout', { teks: 'saya demam sejak kemarin, badan pegal, usia 21 tahun' })).join('');
-    assert.match(reply, /panduan umum/);
-    assert.match(reply, /Saran awal untuk Demam/);
+    assert.match(reply, /Demam[\s\S]*Yang bisa dilakukan/);
+    assert.doesNotMatch(reply, /layanan AI|API|HTTP/);
     assert.doesNotMatch(reply, /Keluhan ini mulai sejak kapan/);
     assert.equal(store.ambil('uji-timeout').profil.durasi, 'sejak kemarin');
   } finally { global.fetch = fetchLama; cfg.GEMINI_API_KEY = ''; }
@@ -208,8 +208,8 @@ test('AI lambat tidak mengirim pesan timer sebelum atau setelah balasan', async 
     selesaikan({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"intent":"konsultasi","reply":"Jawaban konsultasi"}' }] } }] }) });
     const balasan = await hasil;
     assert.equal(balasan.length, 1);
-    assert.match(balasan[0], /^Jawaban konsultasi/);
-    assert.match(balasan[0], /suhu terakhir/);
+    assert.match(balasan[0], /Demam[\s\S]*Yang bisa dilakukan/);
+    assert.doesNotMatch(balasan[0], /suhu terakhir/);
     t.mock.timers.tick(20000);
     await flush();
     assert.deepEqual(sementara, []);

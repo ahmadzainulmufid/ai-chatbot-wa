@@ -28,8 +28,9 @@ Dokumentasi: [Gemini generateContent](https://ai.google.dev/api/generate-content
 - **Cuaca & Kualitas Udara** memakai [Open-Meteo Weather API](https://open-meteo.com/en/docs) dan [Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (model CAMS): kondisi cuaca, suhu/terasa, kelembapan, curah hujan, angin, indeks US AQI, PM2.5, PM10, serta anjuran aktivitas dan perlindungan kesehatan. Keduanya diambil paralel; gangguan satu sumber tidak menghilangkan hasil sumber lain. Cuaca memakai zona waktu lokasi, sedangkan waktu kualitas udara ditampilkan dalam WIB. Angka merupakan perkiraan model dan bukan peringatan resmi. API publik tidak memerlukan key untuk penggunaan non-komersial sesuai ketentuan penyedia.
 - **Pengaduan Masyarakat** mengumpulkan kejadian/masukan dan waktu, lokasi teks/GPS, serta harapan tindak lanjut. Hasilnya draf yang dapat disalin pengguna; belum ada pengiriman ke instansi, nomor tiket, penyimpanan permanen, atau jaminan tindak lanjut. Draf terpisah dari catatan konsultasi.
 - **Susunan jawaban konsultasi:**
-  1. *Tahap menggali* — tanggapan singkat atas jawaban pengguna → satu pertanyaan lanjutan (usia, durasi, suhu, riwayat/alergi, obat). Tanpa peringatan berulang.
-  2. *Tahap rekomendasi* — 📋 data keluhan → 🔍 kemungkinan penyebab → ✅ yang bisa dilakukan sekarang → 🩺 kapan ke dokter → 🚨 tanda bahaya & ajakan ke IGD/119 di paling bawah.
+  1. Sejak balasan pertama: kemungkinan penyebab → langkah praktis → kapan periksa → tanda bahaya, dalam satu pesan ringkas.
+  2. Bila perlu, tambahkan satu pertanyaan tentang usia/durasi yang belum diketahui atau skrining alergi. Saran awal tidak menunggu kuesioner riwayat dan obat selesai. Data lengkap tersedia melalui `ringkasan`.
+  3. Demam lebih dari 3 hari mendapat arahan pemeriksaan hari ini; demam pada bayi di bawah 3 bulan diarahkan segera. Respons AI yang tidak lengkap, terlalu panjang, atau gagal pemeriksaan pola diganti panduan umum yang utuh.
 - Rara menjawab **semua keluhan kesehatan** (bukan hanya pernapasan). Kondisi darurat (nyeri dada, sesak berat, pingsan, dll.) langsung dibalas nomor 119/112.
 
 ## Menu dan perintah
@@ -63,8 +64,8 @@ Contoh:
 - Kirim lokasi WhatsApp lewat Lampiran → Lokasi. Simulasi: `/lokasi -6.4846,106.8773`
 
 ## Perilaku layanan
-- Percakapan AI menggali 1–2 pertanyaan, mempertimbangkan riwayat, memberi kemungkinan umum, langkah awal, dan batas pemeriksaan.
-- Mode cadangan mempertahankan keluhan dan menggali usia/durasi. Panduan ini terbatas dan tidak menggantikan triase tenaga medis.
+- Percakapan AI langsung memberi kemungkinan penyebab, langkah awal, dan arahan pemeriksaan sesuai informasi yang tersedia. Pertanyaan tambahan tidak menunda saran non-obat.
+- Mode cadangan memakai susunan ringkas yang sama dan mempertahankan catatan keluhan. Panduan ini terbatas dan tidak menggantikan triase tenaga medis.
 - Tanda bahaya tertentu ditangani sebelum AI, termasuk bengkak lidah/bibir dan sulit bernapas. Deteksi kata kunci dapat melewatkan atau salah menafsirkan pesan; jangan mengandalkan bot untuk keadaan darurat.
 - Pencarian fasilitas berjalan tanpa AI: Google Places opsional, Nominatim/Overpass sebagai sumber lain, lalu tautan Maps jika data kosong/gagal. Google mendapat 0 hasil bukan berarti semua sumber gagal.
 - Jenis fasilitas dapat diganti tanpa mengirim lokasi ulang. Alamat daerah memakai pusat daerah; koordinat GPS menampilkan perkiraan jarak garis lurus. Jam buka dan kelengkapan data perlu dikonfirmasi kepada fasilitas.
@@ -84,14 +85,14 @@ whatsapp-web.js memakai otomasi WhatsApp Web. Untuk layanan produksi perlu evalu
 - src/session.js: sesi sementara dan kedaluwarsa
 - src/faskes.js: pencarian fasilitas nyata
 - src/asesmen.js: pertanyaan lanjutan berdasarkan data yang belum terisi
-- src/mutu.js: filter pola respons AI dan penyusunan pertanyaan terarah
+- src/mutu.js: filter pola respons AI dan penyusunan saran ringkas
 - src/cuaca.js dan src/udara.js: data cuaca, kualitas udara, cache, dan penyajian anjuran
 - src/pengaduan.js: pengumpulan keterangan dan draf pengaduan sementara
 - src/whatsapp.js: antrean sampai pengiriman selesai serta deduplikasi event
 - src/pesan.js dan src/fallback.js: template serta panduan umum
 - test/bot.test.js: regresi alur tanpa koneksi WhatsApp/API asli
 - test/rara.test.js: pengaduan utuh melalui transport WhatsApp, perpindahan layanan, cuaca, dan kegagalan parsial sumber data
-- test/konsultasi.test.js, test/whatsapp.test.js, test/percakapan-whatsapp.test.js: asesmen, filter mutu, transport, dan percakapan utuh
+- test/konsultasi.test.js, test/konsultasi-ringkas.test.js, test/whatsapp.test.js, test/percakapan-whatsapp.test.js: saran sejak balasan pertama, asesmen, filter mutu, transport, dan percakapan utuh
 
 Rincian sumber panduan, cakupan pengujian, dan keterbatasan tersedia di [Mutu dan Pengujian](docs/MUTU-DAN-PENGUJIAN.md). Aturan medis belum mendapat peninjauan klinis. Pengiriman WhatsApp diuji dengan simulasi yang memakai transport dan handler asli; perubahan ini tidak mengirim pesan ke kontak nyata.
 

@@ -11,7 +11,7 @@ const PERTANYAAN = {
 };
 
 function keluhanAktif(teks) {
-  return teks.replace(/\b(?:tidak|tak|nggak|ngga|gak|ga|tanpa|belum)\s+(?:ada\s+|mengalami\s+)?(?:demam|meriang|batuk|pilek|mual|pegal|gatal|bentol|ruam|alergi obat|sakit kepala|sulit menelan|sesak(?: napas| nafas)?)\b/gi, '');
+  return teks.replace(/\b(?:tidak|tak|nggak|ngga|gak|ga|tanpa|belum)\s+(?:ada\s+|mengalami\s+)?(?:demam|meriang|panas tinggi|panas badan|batuk|pilek|mual|pegal|gatal|bentol|ruam|alergi obat|sakit kepala|sulit menelan|sesak(?: napas| nafas)?)\b/gi, '');
 }
 
 function catat(s, teks) {
@@ -20,7 +20,9 @@ function catat(s, teks) {
   const t = teks.trim();
   if (s.lanjutan === 'usia' && /^\d{1,3}$/.test(t)) s.profil.usia = t + ' tahun';
   const suhu = t.match(/(?:suhu(?:nya)?\s*|demam\s*)(\d{2}(?:[.,]\d)?)(?:\s*°?\s*c)?\b/i) ||
-    (s.lanjutan === 'suhu' && t.match(/^(\d{2}(?:[.,]\d)?)(?:\s*(?:derajat|°?c))?$/i));
+    (s.lanjutan === 'suhu' && t.match(/^(\d{2}(?:[.,]\d)?)(?:\s*(?:derajat|°?c))?$/i)) ||
+    (/demam|meriang|panas tinggi|panas badan/i.test(keluhanAktif(s.keluhan.join('. '))) &&
+      t.match(/^(\d{2}[.,]\d)(?:\s*(?:derajat|°?c))?$/i));
   if (suhu && Number(suhu[1].replace(',', '.')) >= 30 && Number(suhu[1].replace(',', '.')) <= 45) a.suhu = suhu[1] + ' °C (keterangan pengguna)';
   if (/belum (?:di)?ukur|tidak (?:punya|ada) termometer|tidak tahu suhu/i.test(t)) a.suhu = 'belum diukur';
   if (s.lanjutan === 'nyeri' && /^\d{1,2}(?:\s*\/\s*10)?$/.test(t) && Number(t.split('/')[0]) <= 10) s.profil.nyeri = t.split('/')[0] + '/10';
@@ -42,11 +44,8 @@ function berikutnya(s) {
   if (/gatal|bentol|biduran|ruam/i.test(konteks) && !a.alergi) key = 'alergi';
   else if (!s.profil.usia) key = 'usia';
   else if (!s.profil.durasi) key = 'durasi';
-  else if (/demam|meriang|panas badan/i.test(konteks) && !a.suhu) key = 'suhu';
-  else if (/sakit kepala|migrain|kepala sakit/i.test(konteks) && !s.profil.nyeri) key = 'nyeri';
-  else if (!a.gejala) key = 'gejala';
-  else if (!a.risiko) key = 'risiko';
-  else if (!a.obat) key = 'obat';
+  // Saran non-obat langsung diberikan. Riwayat, obat, suhu, dan skala nyeri
+  // tetap dicatat bila disampaikan, tetapi bukan syarat melewati kuesioner.
   s.lanjutan = key;
   return key ? PERTANYAAN[key] : null;
 }

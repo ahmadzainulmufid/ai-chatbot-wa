@@ -6,18 +6,18 @@ const { handle } = require('../src/handler');
 const sesi = require('../src/session');
 const mutu = require('../src/mutu');
 
-test('percakapan demam menggali data kosong satu per satu tanpa bertanya ulang', async () => {
+test('demam langsung mendapat saran; informasi tambahan tetap dicatat tanpa kuesioner', async () => {
   const id = 'demam-terarah';
-  let reply = (await handle(id, { teks: 'demam sejak kemarin, badan pegal, usia 21 tahun' })).join('');
-  assert.match(reply, /suhu terakhir/);
-  assert.doesNotMatch(reply, /Berapa usia|mulai sejak kapan/);
-  reply = (await handle(id, { teks: '38,5' })).join('');
-  assert.match(reply, /riwayat penyakit atau alergi obat/);
-  assert.doesNotMatch(reply, /suhu terakhir/);
-  reply = (await handle(id, { teks: 'tidak ada' })).join('');
-  assert.match(reply, /penanganan apa yang sudah dicoba/);
-  assert.doesNotMatch(reply, /Ada riwayat/);
-  reply = (await handle(id, { teks: 'belum minum obat' })).join('');
+  const hasil = await handle(id, { teks: 'demam sejak kemarin, badan pegal, usia 21 tahun' });
+  assert.equal(hasil.length, 1);
+  assert.match(hasil[0], /Demam.*infeksi/);
+  assert.match(hasil[0], /Yang bisa dilakukan:[\s\S]*Istirahat/);
+  assert.match(hasil[0], /Periksa:[\s\S]*IGD/);
+  assert.doesNotMatch(hasil[0], /suhu terakhir|Berapa usia|mulai sejak kapan|riwayat penyakit atau alergi obat|\?/);
+  assert.ok(hasil[0].length < 1200);
+  await handle(id, { teks: '38,5' });
+  await handle(id, { teks: 'tidak ada riwayat penyakit atau alergi obat' });
+  const reply = (await handle(id, { teks: 'belum minum obat' })).join('');
   assert.equal(sesi.ambil(id).lanjutan, null);
   assert.doesNotMatch(reply, /suhu terakhir|Berapa usia|mulai sejak kapan|Ada riwayat|penanganan apa yang sudah dicoba/);
   const ringkasan = (await handle(id, { teks: 'ringkasan' })).join('');
@@ -71,7 +71,7 @@ test('AI dengan isi berisiko diganti sebelum disimpan dan dikirim', async () => 
   try {
     const reply = (await handle('uji-mutu-ai', { teks: 'demam sejak kemarin, badan pegal, usia 21' })).join('');
     assert.doesNotMatch(reply, /amoxicillin|500 mg|pasti terkena|gorengan/);
-    assert.match(reply, /suhu terakhir/);
+    assert.match(reply, /Demam[\s\S]*Yang bisa dilakukan/);
     assert.doesNotMatch(sesi.ambil('uji-mutu-ai').history.at(-1).content, /amoxicillin/);
   } finally { global.fetch = lama; cfg.GEMINI_API_KEY = ''; }
 });
@@ -82,7 +82,7 @@ test('pertanyaan AI yang mengulang data diganti pertanyaan terarah aplikasi', as
   try {
     const reply = (await handle('uji-pertanyaan-ai', { teks: 'demam dan pegal sejak kemarin, usia 21' })).join('');
     assert.doesNotMatch(reply, /Berapa usia|Sejak kapan/);
-    assert.match(reply, /suhu terakhir/);
-    assert.equal((reply.match(/\?/g) || []).length, 1);
+    assert.match(reply, /Yang bisa dilakukan/);
+    assert.equal((reply.match(/\?/g) || []).length, 0);
   } finally { global.fetch = lama; cfg.GEMINI_API_KEY = ''; }
 });

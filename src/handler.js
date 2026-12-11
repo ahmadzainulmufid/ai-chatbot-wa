@@ -221,10 +221,22 @@ async function proses(id, input, kirimSementara) {
   // Siapkan asesmen tanpa mencampur laporan pelayanan/lingkungan ke catatan medis.
   const catatan = { ...s, profil: { ...s.profil }, keluhan: [...s.keluhan], asesmen: { ...s.asesmen } };
   K.catat(catatan, teks);
+  const arahan = K.arahan(catatan);
+  if (arahan.darurat) {
+    for (const k of ['profil', 'keluhan', 'asesmen']) s[k] = catatan[k];
+    s.mode = 'darurat';
+    s.jenisFaskes = 'rs';
+    s.lanjutan = null;
+    const balas = arahan.darurat + '\n\n' + P.DARURAT;
+    sesiStore.tambahRiwayat(s, 'user', teks);
+    sesiStore.tambahRiwayat(s, 'assistant', balas);
+    return [balas];
+  }
   const pertanyaan = asesmen.berikutnya(catatan);
 
-  const tahap = pertanyaan ? 'menggali' : 'rekomendasi';
-  const ai = await tanyaAI(s.history, teks, s.mode, { ...asesmen.konteks(catatan), tahap });
+  // Saran awal langsung tersedia, termasuk saat masih ada satu informasi penting yang kurang.
+  const tahap = 'rekomendasi';
+  const ai = await tanyaAI(s.history, teks, s.mode, { ...asesmen.konteks(catatan), tahap, arahanPeriksa: arahan.keDokter });
   if (ai?.intent === 'pengaduan') return pengaduan.mulai(s, teks);
   if (!ai || ['konsultasi', 'solusi', 'darurat'].includes(ai.intent)) {
     for (const k of ['profil', 'keluhan', 'asesmen', 'lanjutan']) s[k] = catatan[k];
@@ -246,19 +258,21 @@ async function proses(id, input, kirimSementara) {
   }
 
   // Periksa semua teks yang akan dikirim, termasuk bagian terstruktur.
-  const rinci = tahap === 'rekomendasi'
-    ? { penyebab: ai.penyebab, anjuran: ai.anjuran, ke_dokter: ai.ke_dokter, tanda_bahaya: ai.tanda_bahaya }
-    : null;
+  const rinci = { penyebab: ai.penyebab, anjuran: ai.anjuran, ke_dokter: ai.ke_dokter, tanda_bahaya: ai.tanda_bahaya };
   const semuaTeks = [ai.reply, rinci?.penyebab, ...(rinci?.anjuran || []), rinci?.ke_dokter, ...(rinci?.tanda_bahaya || [])]
     .filter(Boolean).join('\n');
   const masalah = mutu.periksa(semuaTeks, s);
+  const tidakLengkap = ['konsultasi', 'solusi'].includes(ai.intent) && !mutu.lengkap(rinci);
   if (masalah.length || ['konsultasi', 'solusi'].includes(ai.intent)) {
-    if (masalah.length) {
-      console.warn('[Mutu] Respons diganti panduan umum:', masalah.join(', '));
+    if (masalah.length || tidakLengkap) {
+      console.warn('[Mutu] Respons diganti panduan umum:', masalah.join(', ') || 'bagian saran awal belum lengkap');
       ai.intent = 'konsultasi';
-      ai.reply = K.cadangan(s, pertanyaan, true);
+      ai.reply = K.cadangan(s, pertanyaan);
     } else {
-      ai.reply = mutu.susun(ai.reply, pertanyaan, rinci, s);
+      if (arahan.keDokter) rinci.ke_dokter = arahan.keDokter;
+      ai.reply = mutu.susun(ai.reply, pertanyaan, rinci);
+      // Jangan memotong kalimat medis: gunakan panduan utuh jika AI terlalu panjang.
+      if (ai.reply.length > 1400) ai.reply = K.cadangan(s, pertanyaan);
     }
   }
   sesiStore.tambahRiwayat(s, 'assistant', ai.reply);
@@ -267,7 +281,7 @@ async function proses(id, input, kirimSementara) {
     case 'darurat':
       s.mode = 'darurat';
       s.jenisFaskes = 'rs';
-      return [ai.reply, P.DARURAT];
+      return [ai.reply + '\n\n' + P.DARURAT];
     case 'menu':
       return [ai.reply, P.MENU];
     case 'udara':

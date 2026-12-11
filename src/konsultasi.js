@@ -1,4 +1,4 @@
-const { BASIS, balasCadangan } = require('./fallback');
+const { balasCadangan } = require('./fallback');
 
 function catat(s, teks) {
   s.profil ||= {};
@@ -37,42 +37,29 @@ function darurat(teks) {
   });
 }
 
-function cadangan(s, pertanyaan, karenaMutu = false) {
+// Arahan yang tidak boleh ditunda oleh kuesioner atau keluaran AI.
+function arahan(s) {
   const konteks = require('./asesmen').keluhanAktif(s.keluhan.join('. '));
-  const cocok = BASIS.find(b => b.kunci.test(konteks));
-  const pembuka = karenaMutu ? '🌿 Rara memakai panduan umum agar informasi awal tetap berhati-hati.\n\n' : '🌿 Rara sedang memakai panduan umum karena layanan AI tidak tersedia.\n\n';
-  if (!s.profil.usia) {
-    s.pertanyaan = 'usia';
-    return pembuka + 'Berapa usia orang yang mengalami keluhan ini? Tulis misalnya *usia 25 tahun*.\n\nJika ada sulit bernapas, bengkak bibir/lidah, penurunan kesadaran, atau nyeri dada, segera cari pertolongan darurat.';
+  if (/demam|panas (?:badan|tinggi)|badan panas|meriang|suhu tinggi/i.test(konteks)) {
+    const bulan = s.profil.usia?.match(/^(\d+) bulan$/);
+    if (bulan && Number(bulan[1]) < 3) {
+      return { darurat: 'Bayi di bawah 3 bulan dengan demam perlu segera diperiksa. Bawa ke IGD; jangan menunggu balasan chat.' };
+    }
+    const durasi = s.profil.durasi || '';
+    const hari = durasi.match(/(\d+)\s*hari/i);
+    const jam = durasi.match(/(\d+)\s*jam/i);
+    const lama = (hari && Number(hari[1]) > 3) || (jam && Number(jam[1]) > 72) || /minggu|bulan|sejak lama/i.test(durasi);
+    const suhu = Number.parseFloat((s.asesmen?.suhu || '').replace(',', '.'));
+    if (lama) return { keDokter: `Demam sudah berlangsung ${durasi.replace(/^(?:sejak|sudah|selama)\s+/i, '')}; periksa ke dokter/puskesmas hari ini, meski tanpa gejala lain.` };
+    if (suhu >= 39) return { keDokter: 'Suhu yang dilaporkan ≥ 39°C; hubungi dokter/puskesmas hari ini, terutama jika menetap atau memburuk.' };
   }
-  if (!s.profil.durasi) {
-    s.pertanyaan = 'durasi';
-    return pembuka + 'Keluhan ini mulai sejak kapan? Apakah semakin berat atau mengganggu aktivitas?\n\nJika disertai sesak, bengkak bibir/lidah, atau hampir pingsan, segera ke IGD.';
-  }
-  if (cocok?.judul === 'Gatal / Alergi Kulit' && !s.asesmen?.alergi) {
-    s.skriningAlergi = true;
-    return pembuka + 'Apakah ada sesak, sulit menelan, bengkak bibir/lidah, atau terasa akan pingsan? Bila ada, segera ke IGD dan jangan menunggu chat.\n\nHindari makanan yang dicurigai, jangan mencoba memakannya lagi, dan kompres dingin area gatal. Untuk obat, konsultasikan dengan apoteker/dokter.';
-  }
-  s.pertanyaan = null;
-  if (s.keluhan.length > 1 && pertanyaan) {
-    return pembuka + 'Terima kasih, informasinya sudah Rara catat.\n\n' + pertanyaan;
-  }
-  if (/^(?:[0-9]|1[0-7])\s*tahun$|bulan/.test(s.profil.usia) || /hamil|menyusui/i.test(konteks)) {
-    return pembuka + 'Untuk anak, kehamilan, atau menyusui, pilihan penanganan dan obat perlu diperiksa tenaga kesehatan. Jangan menggunakan saran obat dewasa. Hubungi dokter/apoteker dan ceritakan keluhan, durasi, serta obat yang sudah digunakan.\n\nJika ada sulit bernapas, penurunan kesadaran, atau kondisi memburuk cepat, segera ke IGD. Ketik *2* untuk mencari fasilitas kesehatan.';
-  }
-  const sakitKepalaMenetap = cocok?.judul === 'Sakit Kepala' && /(?:3|4|5|6|7|8|9|\d{2,})\s*hari|minggu|bulan/i.test(s.profil.durasi);
-  if (!cocok) {
-    return pembuka + 'Rara belum dapat memastikan penyebab keluhan dari informasi ini. Hubungi tenaga kesehatan jika keluhan memburuk atau mengganggu aktivitas.' +
-      (pertanyaan ? '\n\n' + pertanyaan : '\n\n🚨 Jika sulit bernapas, nyeri dada, atau kesadaran menurun, segera ke IGD atau hubungi 119.\n\nKetik *ringkasan* untuk melihat catatan.');
-  }
-  return balasCadangan(konteks, {
-    pembuka: pembuka.trim(),
-    pertanyaan,
-    s,
-    keDokterTambahan: sakitKepalaMenetap
-      ? ' Karena sakit kepala sudah menetap beberapa hari, hubungi dokter secepatnya, terutama jika ini keluhan baru atau semakin berat.'
-      : '',
-  });
+  return {};
 }
 
-module.exports = { catat, ringkasan, darurat, cadangan };
+function cadangan(s, pertanyaan) {
+  const konteks = require('./asesmen').keluhanAktif(s.keluhan.join('. '));
+  s.pertanyaan = null;
+  return balasCadangan(konteks, { pertanyaan, s, keDokter: arahan(s).keDokter });
+}
+
+module.exports = { catat, ringkasan, darurat, cadangan, arahan };
