@@ -62,4 +62,16 @@ function cadangan(s, pertanyaan) {
   return balasCadangan(konteks, { pertanyaan, s, keDokter: arahan(s).keDokter });
 }
 
-module.exports = { catat, ringkasan, darurat, cadangan, arahan };
+const pertanyaanObat = teks => /\bobat(?:nya)?\b|bahan aktif|\b(?:merek|merk)\b/i.test(teks);
+function cadanganLangsung(s, obat = false) {
+  s.lanjutan = null;
+  if (obat) {
+    if (!s.profil.usia) { s.lanjutan = 'usia'; return 'Kecocokan obat bergantung pada usia, kondisi, dan obat lain yang digunakan. Berapa usia orang yang mengalami keluhan?'; }
+    if (!s.asesmen?.risiko) { s.lanjutan = 'risiko'; return 'Untuk memilih obat yang sesuai, perlu diketahui riwayat penyakit, alergi obat, serta apakah sedang hamil/menyusui. Adakah kondisi tersebut? Apoteker dapat membantu memeriksa bahan aktif dan kemasannya.'; }
+    if (!s.asesmen?.obat) { s.lanjutan = 'obat'; return 'Jangan menambah obat sebelum memastikan tidak ada kandungan yang sama. Obat apa yang sudah diminum, atau belum ada? Konfirmasikan pilihan bahan aktif dengan apoteker.'; }
+    return 'Pilihan obat perlu disesuaikan dengan kondisi dan obat yang sudah digunakan. Bawa nama/kemasan obat kepada apoteker atau dokter agar kandungan serta kecocokannya diperiksa.';
+  }
+  return 'Rara belum dapat memberikan jawaban tambahan yang cukup andal untuk pertanyaan ini. Tulis pertanyaan lebih spesifik atau konfirmasikan kepada tenaga kesehatan.';
+}
+
+module.exports = { catat, ringkasan, darurat, cadangan, arahan, pertanyaanObat, cadanganLangsung };

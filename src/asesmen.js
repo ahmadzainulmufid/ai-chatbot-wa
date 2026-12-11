@@ -51,7 +51,7 @@ function berikutnya(s) {
 }
 
 function konteks(s) {
-  return { profil: s.profil, jawabanLanjutan: s.asesmen || {} };
+  return { profil: s.profil, jawabanLanjutan: s.asesmen || {}, keluhanUtama: s.keluhan.slice(0, 3) };
 }
 
 module.exports = { catat, berikutnya, konteks, keluhanAktif };

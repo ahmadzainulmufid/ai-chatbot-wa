@@ -1,4 +1,4 @@
-function periksa(reply, s) {
+function periksa(reply, s, { informasiObat = false } = {}) {
   const alasan = [];
   if (typeof reply !== 'string' || !reply.trim() || reply.length > 4000) return ['format'];
   const tanpaNegasi = reply.replace(/\b(?:belum|tidak)(?:\s+(?:bisa|dapat))?\s+(?:pasti|dipastikan)\b/gi, '');
@@ -6,15 +6,25 @@ function periksa(reply, s) {
   if (/(?:saya|aku|rara)\s+(?:adalah\s+)?(?:seorang\s+)?dokter\b/i.test(reply)) alasan.push('mengaku dokter');
   if (/\b\d+(?:[.,]\d+)?\s*(?:mg|ml|tablet|kapsul)\b|\b\d+\s*(?:x|kali)\s*(?:sehari|per hari)/i.test(reply)) alasan.push('dosis personal');
   for (const kalimat of reply.split(/[.!?\n]/)) {
-    if (/antibiotik|amoksisilin|amoxicillin|azitromisin|azithromycin|dexamethasone|deksametason|prednison|prednisone|diazepam/i.test(kalimat) &&
-        !/jangan|tidak (?:perlu|boleh|disarankan)|dokter|resep/i.test(kalimat)) alasan.push('obat resep');
+    const resep = 'antibiotik|amoksisilin|amoxicillin|azitromisin|azithromycin|dexamethasone|deksametason|prednison|prednisone|diazepam';
+    if (new RegExp(resep, 'i').test(kalimat)) {
+      const negatif = /jangan|tidak (?:perlu|boleh|disarankan)/i.test(kalimat);
+      const instruksi = new RegExp(`(?:minum(?:lah)?|gunakan|pakai|coba(?:lah)?|pilih|beli|sebaiknya)[^.\n]{0,60}(?:${resep})`, 'i').test(kalimat);
+      if ((!negatif && instruksi) || !/jangan|tidak (?:perlu|boleh|disarankan)|dokter|resep/i.test(kalimat)) alasan.push('obat resep');
+    }
   }
   if (/(?:hindari|dilarang|jangan (?:makan|minum)|pantang)[^.\n]{0,80}(?:gorengan|makanan manis|air dingin|minuman dingin)/i.test(reply)) alasan.push('pantangan tanpa dasar');
   if (/tidak perlu (?:ke |periksa |menemui )?dokter|cukup di rumah saja|aman untuk semua|istirahat total/i.test(reply)) alasan.push('jaminan atau anjuran berlebihan');
   const umur = s.profil.usia || '';
   const dewasa = /^\d+ tahun$/.test(umur) && Number(umur.split(' ')[0]) >= 18;
-  if (/parasetamol|paracetamol|ibuprofen|antasida|antihistamin/i.test(reply) &&
-      (!dewasa || !s.asesmen?.risiko || !s.asesmen?.obat || /hamil|menyusui/.test(s.asesmen.risiko))) alasan.push('obat sebelum asesmen cukup');
+  const obat = 'parasetamol|paracetamol|ibuprofen|antasida|antihistamin|guaifenesin|guafenesin|dekstrometorfan|dextromethorphan|bromheksin|bromhexine|ambroksol|ambroxol';
+  const hamil = /hamil|menyusui/i.test((s.asesmen?.risiko || '').replace(/tidak\s+(?:sedang\s+)?(?:hamil|menyusui)/gi, ''));
+  const menyuruhMinum = new RegExp(`(?:minum(?:lah)?|konsumsi|gunakan|pakai|coba(?:lah)?|pilih|beli|tambahkan|lanjutkan)[^.\n]{0,60}(?:${obat})`, 'i').test(reply);
+  const infoUmum = informasiObat && (dewasa || !umur) && !hamil &&
+    /contoh|bahan aktif|secara umum|informasi umum/i.test(reply) && /apoteker|dokter|belum tentu cocok/i.test(reply) && !menyuruhMinum;
+  if (new RegExp(obat, 'i').test(reply) && !infoUmum &&
+      (!dewasa || !s.asesmen?.risiko || !s.asesmen?.obat || hamil)) alasan.push('obat sebelum asesmen cukup');
+  if (informasiObat && menyuruhMinum) alasan.push('informasi obat berubah menjadi anjuran personal');
   return [...new Set(alasan)];
 }
 
@@ -78,4 +88,12 @@ function susun(reply, pertanyaan, rinci = null) {
   return aman + peringatan + (pertanyaan ? '\n\n' + pertanyaan : '') + '\n\n' + PENUTUP;
 }
 
-module.exports = { periksa, susun, formatRekomendasi, lengkap };
+function susunLangsung(reply, arahan = '', rujukan = []) {
+  const bagian = [reply.trim()];
+  if (arahan && !bagian[0].includes(arahan)) bagian.push('*Periksa:* ' + arahan);
+  const sumber = [...new Map(rujukan.map(r => [r.url, r])).values()];
+  if (sumber.length) bagian.push('Sumber: ' + sumber.map(r => `${r.nama} — ${r.url}`).join('\n'));
+  return bagian.join('\n\n');
+}
+
+module.exports = { periksa, susun, formatRekomendasi, susunLangsung, lengkap };

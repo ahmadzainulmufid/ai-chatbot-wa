@@ -208,7 +208,7 @@ async function proses(id, input, kirimSementara) {
       s.jenisFaskes = /semua/i.test(teks) ? 'semua' : jenis;
       return [`Oke, saya carikan *${s.jenisFaskes === 'semua' ? 'semua faskes' : faskes.LABEL[s.jenisFaskes]}*. Silakan kirim lokasi (📎 → Lokasi) atau ketik nama daerah Anda.`];
     }
-    const terlihatKeluhan = BASIS.some((b) => b.kunci.test(teks));
+    const terlihatKeluhan = BASIS.some((b) => b.kunci.test(teks)) || K.pertanyaanObat(teks);
     if (!terlihatKeluhan && teks.length <= 80) {
       if (jenis) s.jenisFaskes = jenis;
       const alamat = teks.replace(/\b(cari|carikan|apotek|apotik|puskesmas|klinik|rumah sakit|rs|terdekat|di|dekat|daerah|sekitar)\b/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -246,28 +246,34 @@ async function proses(id, input, kirimSementara) {
   if (!ai) {
     // Mode cadangan tanpa AI
     const jenis = P.deteksiJenisFaskes(teks);
-    if (jenis || /terdekat|cari (klinik|apotek|puskesmas)/i.test(teks)) {
+    if ((jenis && !K.pertanyaanObat(teks)) || /terdekat|cari (klinik|apotek|puskesmas)/i.test(teks)) {
       s.mode = 'faskes';
       s.jenisFaskes = jenis || 'semua';
       return [P.MINTA_LOKASI(s.jenisFaskes === 'semua' ? 'semua' : faskes.LABEL[s.jenisFaskes].toLowerCase())];
     }
     s.mode = 'konsultasi';
-    const balas = K.cadangan(s, pertanyaan);
+    const balas = s.keluhan.length > 1 && K.pertanyaanObat(teks)
+      ? mutu.susunLangsung(K.cadanganLangsung(s, true), arahan.keDokter) : K.cadangan(s, pertanyaan);
     sesiStore.tambahRiwayat(s, 'assistant', balas);
     return [balas];
   }
 
   // Periksa semua teks yang akan dikirim, termasuk bagian terstruktur.
+  const langsung = ai.bentuk_jawaban === 'langsung' && ['konsultasi', 'solusi'].includes(ai.intent);
   const rinci = { penyebab: ai.penyebab, anjuran: ai.anjuran, ke_dokter: ai.ke_dokter, tanda_bahaya: ai.tanda_bahaya };
-  const semuaTeks = [ai.reply, rinci?.penyebab, ...(rinci?.anjuran || []), rinci?.ke_dokter, ...(rinci?.tanda_bahaya || [])]
+  const semuaTeks = (langsung ? [ai.reply] : [ai.reply, rinci?.penyebab, ...(rinci?.anjuran || []), rinci?.ke_dokter, ...(rinci?.tanda_bahaya || [])])
     .filter(Boolean).join('\n');
-  const masalah = mutu.periksa(semuaTeks, s);
-  const tidakLengkap = ['konsultasi', 'solusi'].includes(ai.intent) && !mutu.lengkap(rinci);
+  const masalah = mutu.periksa(semuaTeks, s, { informasiObat: langsung && ai.informasi_obat });
+  const tidakLengkap = !langsung && ['konsultasi', 'solusi'].includes(ai.intent) && !mutu.lengkap(rinci);
   if (masalah.length || ['konsultasi', 'solusi'].includes(ai.intent)) {
     if (masalah.length || tidakLengkap) {
       console.warn('[Mutu] Respons diganti panduan umum:', masalah.join(', ') || 'bagian saran awal belum lengkap');
       ai.intent = 'konsultasi';
-      ai.reply = K.cadangan(s, pertanyaan);
+      ai.reply = langsung ? mutu.susunLangsung(K.cadanganLangsung(s, ai.informasi_obat || K.pertanyaanObat(teks)), arahan.keDokter) : K.cadangan(s, pertanyaan);
+    } else if (langsung) {
+      s.lanjutan = ai.pertanyaan_lanjutan;
+      ai.reply = mutu.susunLangsung(ai.reply, arahan.keDokter, ai.rujukan);
+      if (ai.reply.length > 1600) ai.reply = mutu.susunLangsung(K.cadanganLangsung(s, ai.informasi_obat), arahan.keDokter);
     } else {
       if (arahan.keDokter) rinci.ke_dokter = arahan.keDokter;
       ai.reply = mutu.susun(ai.reply, pertanyaan, rinci);

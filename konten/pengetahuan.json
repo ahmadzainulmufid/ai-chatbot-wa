@@ -1,0 +1,16 @@
+[
+  {
+    "id": "batuk-obat",
+    "judul": "Informasi umum obat batuk",
+    "kataKunci": ["obat", "nama obat", "bahan aktif", "guaifenesin", "batuk berdahak"],
+    "isi": "Guaifenesin adalah contoh bahan aktif ekspektoran, bukan merek. NICE mencatat kemungkinan manfaat terbatas pada batuk akut untuk usia di atas 12 tahun; ini bukan jaminan efektivitas atau kecocokan individu. Jangan menjadikan informasi ini resep personal, memberikan dosis, atau menerapkannya pada anak/kehamilan tanpa penilaian. Jangan menambah obat dengan kandungan yang sama. Produk, batas usia, dan status peredarannya di Indonesia harus diperiksa melalui kemasan serta apoteker. Antibiotik bukan pilihan rutin untuk batuk akibat virus.",
+    "sumber": [{ "nama": "NICE NG120", "url": "https://www.nice.org.uk/guidance/ng120/chapter/Summary-of-the-evidence" }]
+  },
+  {
+    "id": "batuk-pilek",
+    "judul": "Batuk dan pilek: perawatan dan kapan diperiksa",
+    "kataKunci": ["batuk", "pilek", "hidung", "flu", "menular"],
+    "isi": "Pilek umumnya disebabkan virus; istirahat, cukup cairan, dan menghindari asap membantu perawatan gejala. Antibiotik tidak mengobati virus. Obat kombinasi dapat menggandakan kandungan obat lain yang sudah diminum. Keluhan memburuk, demam lebih dari tiga hari, atau batuk menetap memerlukan penilaian tenaga kesehatan. Sesak, nyeri dada, atau batuk berdarah perlu ditanggapi segera. Jangan menyimpulkan penyebab pasti hanya dari pesan.",
+    "sumber": [{ "nama": "NHS common cold", "url": "https://www.nhs.uk/conditions/common-cold/" }]
+  }
+]
