@@ -37,6 +37,7 @@ Pada `whatsapp-web.js` 1.34.8, `index.js` memasang workaround benturan binding s
   1. Sejak balasan pertama: kemungkinan penyebab → langkah praktis → kapan periksa → tanda bahaya, dalam satu pesan ringkas.
   2. Bila perlu, tambahkan satu pertanyaan tentang usia/durasi yang belum diketahui atau skrining alergi. Saran awal tidak menunggu kuesioner riwayat dan obat selesai. Data lengkap tersedia melalui `ringkasan`.
   3. Demam lebih dari 3 hari mendapat arahan pemeriksaan hari ini; demam pada bayi di bawah 3 bulan diarahkan segera. Respons AI yang tidak lengkap, terlalu panjang, atau gagal pemeriksaan pola diganti panduan umum yang utuh.
+  4. Pertanyaan lanjutan dan edukasi dijawab langsung oleh AI sesuai konteks, tanpa mengulang seluruh saran awal. Materi rujukan dapat diperluas melalui `konten/pengetahuan.json` tanpa mengedit kode. Chat tidak otomatis melatih ulang model.
 - Rara menjawab **semua keluhan kesehatan** (bukan hanya pernapasan). Kondisi darurat (nyeri dada, sesak berat, pingsan, dll.) langsung dibalas nomor 119/112.
 
 ## Menu dan perintah
@@ -74,7 +75,7 @@ Contoh:
 - Mode cadangan memakai susunan ringkas yang sama dan mempertahankan catatan keluhan. Panduan ini terbatas dan tidak menggantikan triase tenaga medis.
 - Tanda bahaya tertentu ditangani sebelum AI, termasuk bengkak lidah/bibir dan sulit bernapas. Deteksi kata kunci dapat melewatkan atau salah menafsirkan pesan; jangan mengandalkan bot untuk keadaan darurat.
 - Pencarian fasilitas berjalan tanpa AI: Google Places opsional, Nominatim/Overpass sebagai sumber lain, lalu tautan Maps jika data kosong/gagal. Google mendapat 0 hasil bukan berarti semua sumber gagal.
-- Jenis fasilitas dapat diganti tanpa mengirim lokasi ulang. Alamat daerah memakai pusat daerah; koordinat GPS menampilkan perkiraan jarak garis lurus. Jam buka dan kelengkapan data perlu dikonfirmasi kepada fasilitas.
+- Jenis fasilitas dapat diganti tanpa mengirim lokasi ulang. GPS maupun alamat ketikan menampilkan jarak garis lurus dari titik acuan yang terlihat pada peta. Alamat ambigu perlu dipilih dengan `lokasi 1`; hasil dibatasi radius dan tidak diperluas otomatis. Ketik `radius 1 km` atau `perluas radius` bila diperlukan. Jam buka dan kelengkapan data perlu dikonfirmasi kepada fasilitas.
 - Pesan per pengirim diproses berurutan untuk menjaga konteks. Riwayat AI dibatasi; catatan pengguna pada ringkasan menyimpan paling banyak 30 pesan.
 
 ## Privasi dan batas operasional
@@ -101,6 +102,8 @@ whatsapp-web.js memakai otomasi WhatsApp Web. Untuk layanan produksi perlu evalu
 - test/konsultasi.test.js, test/konsultasi-ringkas.test.js, test/whatsapp.test.js, test/percakapan-whatsapp.test.js: saran sejak balasan pertama, asesmen, filter mutu, transport, dan percakapan utuh
 
 Rincian sumber panduan, cakupan pengujian, dan keterbatasan tersedia di [Mutu dan Pengujian](docs/MUTU-DAN-PENGUJIAN.md). Aturan medis belum mendapat peninjauan klinis. Pengiriman WhatsApp diuji dengan simulasi yang memakai transport dan handler asli; perubahan ini tidak mengirim pesan ke kontak nyata.
+
+Cara menambah referensi dan penjelasan pemilihan alamat/jarak tersedia di [Pengembangan AI dan Faskes](docs/PENGEMBANGAN-AI-DAN-FASKES.md).
 
 Jalankan `npm.cmd test`. API AI dan pencarian diganti tiruan dalam pengujian, sehingga hasil tes bukan bukti bahwa key, kuota, pencarian eksternal, atau koneksi WhatsApp aktif.
 

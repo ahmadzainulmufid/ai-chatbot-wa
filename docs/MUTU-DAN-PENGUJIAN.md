@@ -6,6 +6,8 @@ Status: aturan teknis dan panduan umum awal. Belum ditinjau atau disahkan tenaga
 
 Balasan konsultasi pertama langsung memuat kemungkinan penyebab, langkah praktis, kapan periksa, dan tanda bahaya dalam satu pesan. Ringkasan usia/durasi tidak diulang di setiap balasan. Pertanyaan tambahan dibatasi pada skrining alergi bila relevan, usia, atau durasi yang belum diketahui, tanpa menunda saran non-obat.
 
+Pertanyaan lanjutan dan edukasi dapat memakai bentuk `langsung`: jawaban mengikuti inti pertanyaan, bukan mengulang seluruh saran awal. AI dapat menandai satu pertanyaan penting melalui `pertanyaan_lanjutan`. Materi terkurasi dibaca dari `konten/pengetahuan.json` dan sumber yang cocok dapat ditampilkan. Ini bukan pelatihan otomatis dari chat; cara memperluas materi dibahas pada [Pengembangan AI dan Faskes](PENGEMBANGAN-AI-DAN-FASKES.md).
+
 Catatan asesmen disimpan terpisah dari riwayat AI yang dibatasi. Suhu, skala nyeri, riwayat/alergi, gejala penyerta, dan penanganan tetap dicatat bila disampaikan, tetapi tidak harus dijawab berurutan sebelum saran muncul. Jawaban seperti belum diukur tetap dicatat; sistem tidak mengarang suhu. Informasi tambahan di luar pertanyaan tidak otomatis melengkapi semua kolom.
 
 Usia, durasi, dan gejala yang disampaikan sejak awal dipakai kembali. Jawaban singkat ditafsirkan sesuai pertanyaan terakhir. Jawaban afirmatif pada skrining alergi diarahkan ke pesan darurat. Perintah menu dan penutup menghentikan pertanyaan yang menunggu, tanpa menghapus ringkasan. Keluhan baru/reset menghapus asesmen.
@@ -14,7 +16,9 @@ Usia, durasi, dan gejala yang disampaikan sejak awal dipakai kembali. Jawaban si
 
 Prompt membatasi klaim diagnosis, resep, dosis personal, jaminan sembuh, dan pantangan makanan tanpa alasan individual. Sebelum dikirim dan disimpan sebagai jawaban AI, teks diperiksa terhadap pola diagnosis pasti, dosis, anjuran obat resep, pantangan tertentu, serta pembahasan obat sebelum asesmen cukup. Respons yang terdeteksi diganti panduan umum, bukan diteruskan mentah. Pertanyaan di teks AI diganti pertanyaan yang dipilih aplikasi. Catatan log berisi kategori kegagalan, bukan isi kesehatan.
 
-AI diminta mengisi seluruh bagian saran dalam sekitar 110 kata. Bagian yang tidak lengkap atau hasil susunan melebihi 1.400 karakter diganti panduan utuh, tanpa memotong instruksi medis di tengah kalimat. Pengakuan sebagai dokter juga ditolak. Frasa ketidakpastian seperti "belum dapat dipastikan" tidak dianggap klaim diagnosis pasti.
+Untuk bentuk terstruktur, AI diminta mengisi seluruh bagian saran dalam sekitar 110 kata. Bagian yang tidak lengkap atau hasil susunan melebihi 1.400 karakter diganti panduan utuh, tanpa memotong instruksi medis di tengah kalimat. Bentuk langsung tidak harus mengisi seluruh bagian; dibatasi 1.600 karakter termasuk rujukan dan arahan pemeriksaan tambahan. Pengakuan sebagai dokter juga ditolak. Frasa ketidakpastian seperti "belum dapat dipastikan" tidak dianggap klaim diagnosis pasti.
+
+Penjelasan umum contoh bahan aktif dapat disampaikan tanpa memilihkan obat personal, dengan keterangan fungsi/keterbatasan dan konfirmasi kecocokan kepada dokter/apoteker. Instruksi minum/dosis personal tidak boleh melewati filter dengan memberi label `informasi_obat`. Batas untuk anak, kehamilan, dan obat resep tetap berlaku.
 
 Arahan lokal menjaga agar demam lebih dari tiga hari atau suhu yang dilaporkan ≥ 39°C mendapat anjuran menghubungi dokter hari ini, bukan menunggu semua data terkumpul. Demam pada bayi di bawah tiga bulan diarahkan segera tanpa permintaan AI. Aturan ini terbatas dan belum merupakan alat triase klinis tervalidasi.
 
@@ -35,6 +39,8 @@ Jalankan `npm.cmd test`. Tidak perlu login WhatsApp atau API key nyata. Tes meli
 
 - Percakapan utuh menu → keluhan → saran pertama → informasi tambahan sukarela → penutup/menu → ringkasan.
 - Contoh demam tinggi empat hari dan batuk/pilek: satu balasan memuat kemungkinan penyebab, tindakan, urgensi pemeriksaan, dan tanda bahaya; tanpa kuesioner berulang. Termasuk anak, kehamilan, AI terstruktur, AI tidak lengkap, dan batas panjang jawaban.
+- Pertanyaan nama obat yang mengikuti konteks, edukasi di luar basis lokal, sumber rujukan, dan pembaruan materi tanpa memulai ulang bot.
+- Pemilihan alamat jalan ambigu, jarak dari titik acuan untuk alamat ketikan/GPS, penyaringan radius, cache, cabang fasilitas senama, dan pembatasan permintaan geocoding.
 - Informasi sudah diketahui, gejala disangkal, belum diukur, pertanyaan tidak relevan, reset, dan skrining alergi.
 - Penggantian respons AI yang berisi diagnosis pasti, dosis, obat resep, atau pantangan yang ditolak aturan.
 - Timeout AI, fallback model, HTTP 503, kuota, dan respons lambat tanpa pesan timer terlambat.
